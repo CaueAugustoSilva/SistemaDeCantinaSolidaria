@@ -53,3 +53,118 @@ Os diretórios do projeto estão divididos da seguinte forma:
 * [Documentação Técnica](https://github.com/CaueAugustoSilva/SistemaDeCantinaSolidaria/blob/main/docs/Documentacao_Tecnica_Cantina_Solidaria_IFRJ.md)
 * [Wiki do Projeto](https://github.com/CaueAugustoSilva/SistemaDeCantinaSolidaria/wiki)
 * [Quadro de Acompanhamento (Kanban)](https://github.com/users/CaueAugustoSilva/projects/1)
+
+# Guia de Execução Local — Cantina Solidária IFRJ
+
+Este guia apresenta o passo a passo completo para configurar e executar localmente o back-end (FastAPI/Python) e o front-end (React/Vite) do **Sistema Cantina Solidária IFRJ**.
+
+---
+
+## 1. Pré-requisitos
+
+Certifique-se de ter instalado na máquina:
+* **Python** 3.11 ou superior
+* **Node.js** 18 ou superior (acompanha o `npm`)
+* **Git**
+* Uma conta/projeto ativo no **Supabase** (com as tabelas criadas a partir de `database/01_sprint_r1_schema.sql` e o bucket público `produtos-fotos` no Storage)
+
+---
+
+## 2. Clonar o Repositório
+
+Abra o terminal (CMD, PowerShell ou terminal integrado do VS Code) e execute:
+
+```bash
+git clone [https://github.com/CaueAugustoSilva/SistemaDeCantinaSolidaria.git](https://github.com/CaueAugustoSilva/SistemaDeCantinaSolidaria.git)
+cd SistemaDeCantinaSolidaria
+```
+
+---
+
+## 3. Configurar e Ligar o Back-end (API FastAPI)
+
+Abra um terminal dedicado para o back-end e siga os passos:
+
+### 3.1. Acessar a pasta e ativar o ambiente virtual (`venv`)
+* **No Windows (CMD):**
+  ```cmd
+  cd src\backend
+  python -m venv venv
+  venv\Scripts\activate
+  ```
+* **No Windows (PowerShell):**
+  ```powershell
+  cd src\backend
+  python -m venv venv
+  .\venv\Scripts\Activate.ps1
+  ```
+* **No Linux / macOS:**
+  ```bash
+  cd src/backend
+  python3 -m venv venv
+  source venv/bin/activate
+  ```
+
+### 3.2. Instalar as dependências Python
+Com o `(venv)` ativo no terminal:
+```bash
+pip install -r requirements.txt
+pip install python-multipart
+```
+
+### 3.3. Configurar as variáveis de ambiente (`.env`)
+Dentro de `src/backend`, crie um arquivo chamado `.env` (baseado no `.env.example`) e preencha com as chaves do painel do Supabase (**Project Settings → API**):
+
+```env
+SUPABASE_URL=[https://seu-projeto.supabase.co](https://seu-projeto.supabase.co)
+SUPABASE_KEY=sua-chave-service-role-ou-anon-key
+```
+
+### 3.4. Iniciar o servidor da API
+Ainda dentro de `src/backend` com o `(venv)` ativo:
+```bash
+uvicorn app.main:app --reload --timeout-graceful-shutdown 1
+```
+
+* **API rodando em:** `http://127.0.0.1:8000`
+* **Documentação interativa (Swagger UI):** `http://127.0.0.1:8000/docs`
+
+> *Dica:* Mantenha este terminal aberto enquanto estiver usando o sistema. Para encerrar o servidor no Windows, pressione `Ctrl + C` (ou `Ctrl + Break`).
+
+---
+
+## 4. Configurar e Ligar o Front-end (React + Vite + Tailwind)
+
+Abra um **segundo terminal** (sem fechar o do back-end) na raiz do projeto e execute:
+
+### 4.1. Acessar a pasta e instalar os pacotes Node
+```bash
+cd src/frontend
+npm install
+```
+
+### 4.2. Iniciar o servidor de desenvolvimento
+```bash
+npm run dev
+```
+
+* **Aplicação Web rodando em:** `http://localhost:5173`
+
+---
+
+## 5. Resumo Rápido (Dia a Dia)
+
+Sempre que for abrir o projeto novamente após já ter instalado as dependências:
+
+1. **Terminal 1 (Back-end):**
+   ```cmd
+   cd src\backend
+   venv\Scripts\activate
+   uvicorn app.main:app --reload --timeout-graceful-shutdown 1
+   ```
+2. **Terminal 2 (Front-end):**
+   ```cmd
+   cd src\frontend
+   npm run dev
+   ```
+3. Acesse **`http://localhost:5173`** no navegador.
