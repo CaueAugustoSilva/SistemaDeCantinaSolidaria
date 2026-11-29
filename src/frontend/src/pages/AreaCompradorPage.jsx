@@ -1,112 +1,142 @@
 import { useState } from 'react';
-import { ShoppingBag, Sparkles, CheckCircle2, AlertCircle, Store } from 'lucide-react';
+import { Store, ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react';
 import { apiRequest } from '../services/api';
 
 export default function AreaCompradorPage({ usuario, onAtualizarUsuario, onIrParaPainelVendedor }) {
+  const [expandido, setExpandido] = useState(false);
+  const [apresentacao, setApresentacao] = useState('');
+  const [turnosHabituais, setTurnosHabituais] = useState('');
+  const [chavePix, setChavePix] = useState('');
+
   const [ativando, setAtivando] = useState(false);
   const [erro, setErro] = useState('');
 
-  const apenasComprador = usuario?.papel === 'comprador';
+  if (usuario.papel !== 'comprador') {
+    return null;
+  }
 
-  async function handleQueroVender() {
-    setAtivando(true);
+  async function handleAtivarVendedor(e) {
+    e.preventDefault();
     setErro('');
+
     try {
-      await apiRequest('/vendedores/ativar', { method: 'POST' });
-      const usuarioAtualizado = { ...usuario, papel: 'ambos' };
-      onAtualizarUsuario(usuarioAtualizado);
-      onIrParaPainelVendedor();
+      setAtivando(true);
+      await apiRequest('/vendedores/ativar', {
+        method: 'POST',
+        body: JSON.stringify({
+          apresentacao: apresentacao.trim(),
+          turnos_habituais: turnosHabituais.trim(),
+          chave_pix: chavePix.trim() || null,
+        }),
+      });
+
+      const atualizado = { ...usuario, papel: 'ambos' };
+      onAtualizarUsuario(atualizado);
+      if (onIrParaPainelVendedor) {
+        onIrParaPainelVendedor();
+      }
     } catch (err) {
-      setErro(err.message || 'Não foi possível ativar o perfil de vendedor.');
+      setErro(err.message || 'Erro ao ativar o perfil de vendedor.');
     } finally {
       setAtivando(false);
     }
   }
 
   return (
-    <div className="app-shell app-shell-with-nav">
-      <header className="store-banner">
-        <div className="store-banner-top">
-          <span className="badge-campus">
-            <span className="badge-dot-red" />
-            IFRJ • Campus {usuario?.campus || 'Niterói'}
-          </span>
-          <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>Área do Comprador</span>
-        </div>
-        <h1 style={{ fontSize: '1.35rem', fontWeight: 800 }}>Olá, {usuario?.nome?.split(' ')[0]}!</h1>
-        <p style={{ fontSize: '0.88rem', opacity: 0.92, marginTop: 4 }}>
-          Explore os lanches disponíveis hoje no campus ou acompanhe suas encomendas.
-        </p>
-      </header>
-
-      <section className="card-99">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
-          <div
-            style={{
-              width: 46,
-              height: 46,
-              borderRadius: 12,
-              backgroundColor: 'var(--ifrj-verde-claro)',
-              color: 'var(--ifrj-verde-escuro)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <ShoppingBag size={24} />
-          </div>
-          <div>
-            <h2 style={{ fontSize: '1.05rem', fontWeight: 700 }}>Vitrine Digital & Meus Pedidos</h2>
-            <p style={{ fontSize: '0.82rem', color: 'var(--texto-secundario)' }}>
-              A vitrine de produtos e encomendas será conectada nas próximas etapas (Módulo 2 e 3).
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {apenasComprador ? (
-        <section className="card-section">
-          <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 6 }}>
-            Quer divulgar seus próprios lanches no campus?
-          </h3>
-          <p style={{ fontSize: '0.88rem', color: 'var(--texto-secundario)', marginBottom: 14, lineHeight: 1.45 }}>
-            Você pode acumular o perfil de vendedor na mesma conta sem perder seu acesso de comprador.
+    <section aria-label="Ativar perfil comercial" className="ifrj-card p-5 border-[#1B6B38]/30 bg-[#E8F5EC]/50 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-1">
+          <h2 className="text-sm sm:text-base font-bold text-[#0F3D20] flex items-center gap-2">
+            <Store size={18} className="text-[#1B6B38]" />
+            Quer vender seus alimentos ou bebidas no IFRJ?
+          </h2>
+          <p className="text-xs text-[#4A5550]">
+            Ative seu perfil de vendedor a qualquer momento sem perder sua conta de comprador (RF14).
           </p>
+        </div>
 
-          {erro && (
-            <div className="alert-box alert-error" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <AlertCircle size={18} />
-              <span>{erro}</span>
-            </div>
-          )}
-
+        {!expandido && (
           <button
             type="button"
-            className="btn-primary"
-            onClick={handleQueroVender}
-            disabled={ativando}
+            onClick={() => setExpandido(true)}
+            className="ifrj-btn-primary shrink-0 text-xs"
           >
-            <Sparkles size={18} />
-            {ativando ? 'Ativando perfil...' : 'Quero vender na Cantina'}
+            Ativar Perfil de Vendedor
+            <ArrowRight size={14} />
           </button>
-        </section>
-      ) : (
-        <section className="card-section">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--ifrj-verde-escuro)', fontWeight: 600, fontSize: '0.9rem' }}>
-            <CheckCircle2 size={18} />
-            <span>Você possui perfil de Vendedor ativo nesta conta.</span>
-          </div>
-          <button
-            type="button"
-            className="btn-primary"
-            style={{ marginTop: 12 }}
-            onClick={onIrParaPainelVendedor}
-          >
-            <Store size={18} />
-            Ir para Painel do Vendedor
-          </button>
-        </section>
+        )}
+      </div>
+
+      {erro && (
+        <div role="alert" className="p-3 rounded-xl bg-[#FDECEC] border border-[#F5C2C9] text-[#C8102E] text-xs font-medium flex items-center gap-2">
+          <AlertCircle size={15} className="shrink-0" />
+          <span>{erro}</span>
+        </div>
       )}
-    </div>
+
+      {expandido && (
+        <form onSubmit={handleAtivarVendedor} className="bg-white rounded-xl border border-[#D5DDD8] p-4 space-y-3">
+          <div>
+            <label htmlFor="ativar-apresentacao" className="ifrj-label">
+              O que você pretende comercializar? *
+            </label>
+            <textarea
+              id="ativar-apresentacao"
+              rows={2}
+              required
+              value={apresentacao}
+              onChange={(e) => setApresentacao(e.target.value)}
+              placeholder="Ex: Trufas, salgados assados e sucos naturais"
+              className="ifrj-input"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="ativar-turnos" className="ifrj-label">
+                Turnos habituais no campus *
+              </label>
+              <input
+                id="ativar-turnos"
+                type="text"
+                required
+                value={turnosHabituais}
+                onChange={(e) => setTurnosHabituais(e.target.value)}
+                placeholder="Ex: Manhã e Tarde"
+                className="ifrj-input"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="ativar-pix" className="ifrj-label">
+                Chave Pix (opcional)
+              </label>
+              <input
+                id="ativar-pix"
+                type="text"
+                value={chavePix}
+                onChange={(e) => setChavePix(e.target.value)}
+                placeholder="Opcional"
+                className="ifrj-input"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setExpandido(false)}
+              className="ifrj-btn-secondary text-xs"
+            >
+              Cancelar
+            </button>
+            <button type="submit" disabled={ativando} className="ifrj-btn-primary text-xs">
+              <CheckCircle2 size={14} />
+              {ativando ? 'Ativando...' : 'Confirmar e Abrir Painel'}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
   );
 }

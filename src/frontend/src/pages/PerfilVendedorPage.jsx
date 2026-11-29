@@ -1,260 +1,144 @@
 import { useEffect, useState } from 'react';
-import { Store, Clock, KeyRound, CheckCircle2, AlertCircle, Sparkles } from 'lucide-react';
+import { Store, CheckCircle2, AlertCircle } from 'lucide-react';
 import { apiRequest } from '../services/api';
 
-const TURNOS_OPCOES = ['Manhã', 'Tarde', 'Noite'];
-
 export default function PerfilVendedorPage({ usuario, onAtualizarUsuario }) {
-  const [perfil, setPerfil] = useState(null);
   const [apresentacao, setApresentacao] = useState('');
-  const [turnosSelecionados, setTurnosSelecionados] = useState([]);
+  const [turnosHabituais, setTurnosHabituais] = useState('');
   const [chavePix, setChavePix] = useState('');
+
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
-  const [mensagem, setMensagem] = useState(null);
-
-  const ehVendedor = usuario?.papel === 'vendedor' || usuario?.papel === 'ambos';
+  const [erro, setErro] = useState('');
+  const [sucesso, setSucesso] = useState('');
 
   useEffect(() => {
-    if (!ehVendedor) {
-      setCarregando(false);
-      return;
-    }
-
     async function carregarPerfil() {
       try {
+        setCarregando(true);
         const dados = await apiRequest('/vendedores/perfil');
-        setPerfil(dados);
         setApresentacao(dados.apresentacao || '');
+        setTurnosHabituais(dados.turnos_habituais || '');
         setChavePix(dados.chave_pix || '');
-        if (dados.turnos_habituais) {
-          setTurnosSelecionados(
-            dados.turnos_habituais.split(',').map((t) => t.trim()).filter(Boolean)
-          );
-        }
       } catch (err) {
-        setMensagem({ tipo: 'erro', texto: err.message });
+        setErro(err.message || 'Erro ao carregar dados comerciais.');
       } finally {
         setCarregando(false);
       }
     }
 
     carregarPerfil();
-  }, [ehVendedor]);
-
-  function alternarTurno(turno) {
-    setTurnosSelecionados((prev) =>
-      prev.includes(turno) ? prev.filter((t) => t !== turno) : [...prev, turno]
-    );
-  }
-
-  async function handleAtivarVendedor() {
-    setSalvando(true);
-    setMensagem(null);
-    try {
-      const novoPerfil = await apiRequest('/vendedores/ativar-perfil', { method: 'POST' });
-      setPerfil(novoPerfil);
-      if (onAtualizarUsuario) {
-        onAtualizarUsuario({ ...usuario, papel: 'ambos' });
-      }
-      setMensagem({ tipo: 'sucesso', texto: 'Modo vendedor ativado! Configure sua loja abaixo.' });
-    } catch (err) {
-      setMensagem({ tipo: 'erro', texto: err.message });
-    } finally {
-      setSalvando(false);
-    }
-  }
+  }, []);
 
   async function handleSalvar(e) {
     e.preventDefault();
-    setSalvando(true);
-    setMensagem(null);
+    setErro('');
+    setSucesso('');
 
     try {
-      const payload = {
-        apresentacao: apresentacao.trim() || null,
-        turnos_habituais: turnosSelecionados.length > 0 ? turnosSelecionados.join(', ') : null,
-        chave_pix: chavePix.trim() || null, // Opcional no MVP (HU03 - Critério 2)
-      };
-
-      const atualizado = await apiRequest('/vendedores/perfil', {
+      setSalvando(true);
+      await apiRequest('/vendedores/perfil', {
         method: 'PUT',
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          apresentacao: apresentacao.trim(),
+          turnos_habituais: turnosHabituais.trim(),
+          chave_pix: chavePix.trim() || null,
+        }),
       });
-
-      setPerfil(atualizado);
-      setMensagem({ tipo: 'sucesso', texto: 'Perfil da loja atualizado com sucesso!' });
+      setSucesso('Perfil comercial atualizado com sucesso!');
+      if (onAtualizarUsuario) {
+        onAtualizarUsuario({ ...usuario });
+      }
     } catch (err) {
-      setMensagem({ tipo: 'erro', texto: err.message });
+      setErro(err.message || 'Não foi possível atualizar o perfil comercial.');
     } finally {
       setSalvando(false);
     }
   }
 
-  if (carregando) {
-    return (
-      <div className="app-shell">
-        <div className="store-banner">
-          <h2>Carregando dados da loja...</h2>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="app-shell">
-      {/* Cabeçalho estilo 99Food com identidade IFRJ */}
-      <header className="store-banner">
-        <div className="store-banner-top">
-          <span className="badge-campus">
-            <span className="badge-dot-red" />
-            IFRJ • Campus {usuario?.campus || 'Niterói'}
-          </span>
-          <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>Cantina Solidária</span>
-        </div>
-        <h1 style={{ fontSize: '1.35rem', fontWeight: 800 }}>Minha Loja no Campus</h1>
-        <p style={{ fontSize: '0.88rem', opacity: 0.9, marginTop: 4 }}>
-          Configure como os estudantes e servidores veem sua banca.
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-xl font-extrabold text-[#0F3D20] flex items-center gap-2">
+          <Store size={20} className="text-[#1B6B38]" />
+          Perfil Comercial do Vendedor
+        </h1>
+        <p className="text-xs sm:text-sm text-[#4A5550] mt-1">
+          Configure sua apresentação, os turnos em que costuma estar no campus e sua chave Pix opcional (RF14).
         </p>
-      </header>
+      </div>
 
-      {/* Cartão sobreposto de resumo da loja (Assinatura 99Food) */}
-      <section className="card-99" aria-label="Resumo do Perfil de Vendedor">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div
-            style={{
-              width: 52,
-              height: 52,
-              borderRadius: 14,
-              backgroundColor: 'var(--ifrj-verde-claro)',
-              color: 'var(--ifrj-verde-escuro)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <Store size={26} />
-          </div>
+      {erro && (
+        <div role="alert" className="p-3.5 rounded-xl bg-[#FDECEC] border border-[#F5C2C9] text-[#C8102E] text-xs font-medium flex items-center gap-2">
+          <AlertCircle size={16} className="shrink-0" />
+          <span>{erro}</span>
+        </div>
+      )}
+
+      {sucesso && (
+        <div role="status" className="p-3.5 rounded-xl bg-[#E8F5EC] border border-[#1B6B38]/30 text-[#1B6B38] text-xs font-medium flex items-center gap-2">
+          <CheckCircle2 size={16} className="shrink-0" />
+          <span>{sucesso}</span>
+        </div>
+      )}
+
+      {carregando ? (
+        <div className="ifrj-card p-6 text-center text-xs text-[#4A5550]">
+          Carregando perfil comercial...
+        </div>
+      ) : (
+        <form onSubmit={handleSalvar} className="ifrj-card p-4 sm:p-6 space-y-4">
           <div>
-            <h2 style={{ fontSize: '1.05rem', fontWeight: 700 }}>{usuario?.nome}</h2>
-            <p style={{ fontSize: '0.82rem', color: 'var(--texto-secundario)' }}>
-              {usuario?.vinculo} • {turnosSelecionados.length > 0 ? turnosSelecionados.join(' • ') : 'Turnos não definidos'}
+            <label htmlFor="perf-apresentacao" className="ifrj-label">
+              Apresentação da sua banca / produção *
+            </label>
+            <textarea
+              id="perf-apresentacao"
+              rows={3}
+              required
+              value={apresentacao}
+              onChange={(e) => setApresentacao(e.target.value)}
+              placeholder="Conte aos compradores o que você produz e onde costuma entregar no campus..."
+              className="ifrj-input resize-y"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="perf-turnos" className="ifrj-label">
+              Turnos habituais no Campus {usuario.campus} *
+            </label>
+            <input
+              id="perf-turnos"
+              type="text"
+              required
+              value={turnosHabituais}
+              onChange={(e) => setTurnosHabituais(e.target.value)}
+              placeholder="Ex: Segunda a Quinta — Intervalos da Manhã e Tarde"
+              className="ifrj-input"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="perf-pix" className="ifrj-label">
+              Chave Pix para pagamento direto (opcional — RN07)
+            </label>
+            <input
+              id="perf-pix"
+              type="text"
+              value={chavePix}
+              onChange={(e) => setChavePix(e.target.value)}
+              placeholder="CPF, telefone, e-mail ou chave aleatória"
+              className="ifrj-input"
+            />
+            <p className="text-[11px] text-[#4A5550] mt-1">
+              O sistema não intermedia transferências; a chave é exibida apenas como orientação ao comprador.
             </p>
           </div>
-        </div>
 
-        {apresentacao && (
-          <p
-            style={{
-              marginTop: 12,
-              paddingTop: 12,
-              borderTop: '1px solid var(--borda-suave)',
-              fontSize: '0.88rem',
-              color: 'var(--texto-secundario)',
-              lineHeight: 1.45,
-            }}
-          >
-            “{apresentacao}”
-          </p>
-        )}
-      </section>
-
-      {/* Caso o usuário ainda seja apenas comprador (HU03 - Bloqueio / Ativação) */}
-      {!ehVendedor ? (
-        <section className="card-section">
-          <h3 style={{ fontSize: '1.05rem', marginBottom: 8 }}>Você ainda não possui perfil de vendedor</h3>
-          <p style={{ fontSize: '0.9rem', color: 'var(--texto-secundario)', marginBottom: 16, lineHeight: 1.5 }}>
-            Sua conta atual está configurada apenas como <strong>Comprador</strong>. Ative seu perfil comercial para cadastrar alimentos e bebidas na Cantina Solidária.
-          </p>
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={handleAtivarVendedor}
-            disabled={salvando}
-          >
-            <Sparkles size={18} />
-            {salvando ? 'Ativando...' : 'Ativar Perfil de Vendedor'}
+          <button type="submit" disabled={salvando} className="ifrj-btn-primary w-full sm:w-auto">
+            {salvando ? 'Salvando...' : 'Salvar Perfil Comercial'}
           </button>
-        </section>
-      ) : (
-        /* Formulário de Edição do Perfil de Vendedor (HU03) */
-        <section className="card-section">
-          {mensagem && (
-            <div
-              role="alert"
-              className={`alert-box ${mensagem.tipo === 'sucesso' ? 'alert-success' : 'alert-error'}`}
-              style={{ display: 'flex', alignItems: 'center', gap: 8 }}
-            >
-              {mensagem.tipo === 'sucesso' ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
-              <span>{mensagem.texto}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleSalvar}>
-            <div className="form-group">
-              <label htmlFor="apresentacao" className="form-label">
-                Apresentação da Banca / Produtos
-              </label>
-              <textarea
-                id="apresentacao"
-                className="form-textarea"
-                rows={3}
-                maxLength={500}
-                placeholder="Ex: Bolos no pote caseiros, salgados assados e sucos naturais feitos no dia!"
-                value={apresentacao}
-                onChange={(e) => setApresentacao(e.target.value)}
-              />
-              <span className="form-hint">Conte aos compradores o que você costuma vender e onde costuma ficar no campus.</span>
-            </div>
-
-            <div className="form-group">
-              <span className="form-label">
-                <Clock size={15} style={{ verticalAlign: 'middle', marginRight: 5 }} />
-                Turnos Habituais de Atendimento
-              </span>
-              <div className="chips-row" role="group" aria-label="Turnos habituais">
-                {TURNOS_OPCOES.map((turno) => {
-                  const ativo = turnosSelecionados.includes(turno);
-                  return (
-                    <button
-                      key={turno}
-                      type="button"
-                      className={`chip ${ativo ? 'active' : ''}`}
-                      onClick={() => alternarTurno(turno)}
-                      aria-pressed={ativo}
-                    >
-                      {turno}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="chavePix" className="form-label">
-                <KeyRound size={15} style={{ verticalAlign: 'middle', marginRight: 5 }} />
-                Chave Pix (Opcional)
-              </label>
-              <input
-                id="chavePix"
-                type="text"
-                className="form-input"
-                maxLength={150}
-                placeholder="CPF, e-mail, telefone ou chave aleatória"
-                value={chavePix}
-                onChange={(e) => setChavePix(e.target.value)}
-              />
-              <span className="form-hint">
-                Opcional no MVP. Exibida para facilitar o pagamento combinado na retirada (sem transação automática).
-              </span>
-            </div>
-
-            <button type="submit" className="btn-primary" disabled={salvando}>
-              {salvando ? 'Salvando alterações...' : 'Salvar Perfil de Vendedor'}
-            </button>
-          </form>
-        </section>
+        </form>
       )}
     </div>
   );

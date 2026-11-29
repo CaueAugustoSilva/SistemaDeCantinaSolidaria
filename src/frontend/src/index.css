@@ -1,347 +1,69 @@
 @import "tailwindcss";
 
-:root {
-  --ifrj-verde: #2F9E41;
-  --ifrj-verde-escuro: #1E6B2B; /* Contraste > 5.5:1 com branco (RNF08) */
-  --ifrj-verde-claro: #E8F5EB;
-  --ifrj-vermelho: #CD191E;
-  --bg-app: #F5F7F6;
-  --bg-card: #FFFFFF;
-  --texto-principal: #1A1D1B;
-  --texto-secundario: #525B56;
-  --borda-suave: #E0E5E2;
-  --sombra-card: 0 4px 14px rgba(0, 0, 0, 0.06);
-  --raio-card: 16px;
+@theme {
+  --color-ifrj-green: #1B6B38;
+  --color-ifrj-green-dark: #14522B;
+  --color-ifrj-green-deep: #0F3D20;
+  --color-ifrj-green-soft: #E8F5EC;
+  --color-ifrj-red: #C8102E;
+  --color-ifrj-red-dark: #9E0C24;
+  --color-ifrj-red-soft: #FDECEC;
+  --color-ifrj-bg: #F4F6F5;
+  --color-ifrj-surface: #FFFFFF;
+  --color-ifrj-ink: #1A1D1B;
+  --color-ifrj-muted: #4A5550;
+  --color-ifrj-border: #D5DDD8;
 }
 
-@import "tailwindcss";
-
 @layer base {
-  * {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
+  html {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--color-ifrj-bg);
+    color: var(--color-ifrj-ink);
+    -webkit-font-smoothing: antialiased;
   }
 
   body {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #f4f6f5;
-    color: #1a1d1b;
+    min-height: 100vh;
+    margin: 0;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--color-ifrj-green);
+    outline-offset: 2px;
   }
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-}
-
-body {
-  background-color: var(--bg-app);
-  color: var(--texto-principal);
-  -webkit-font-smoothing: antialiased;
-}
-
-/* Container estilo App Mobile-First que expande no Desktop (RNF01) */
-.app-shell {
-  max-width: 680px;
-  margin: 0 auto;
-  min-height: 100vh;
-  background-color: var(--bg-app);
-  padding-bottom: 32px;
-}
-
-/* Banner estilo Loja 99Food no topo */
-.store-banner {
-  background: linear-gradient(135deg, var(--ifrj-verde-escuro) 0%, var(--ifrj-verde) 100%);
-  color: #FFFFFF;
-  padding: 20px 16px 44px 16px;
-  border-bottom-left-radius: 24px;
-  border-bottom-right-radius: 24px;
-}
-
-.store-banner-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-
-.badge-campus {
-  background-color: rgba(255, 255, 255, 0.2);
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.badge-dot-red {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: var(--ifrj-vermelho);
-  border: 1.5px solid #FFFFFF;
-}
-
-/* Cartão sobreposto ao banner (assinatura visual 99Food) */
-.card-99 {
-  background: var(--bg-card);
-  border-radius: var(--raio-card);
-  box-shadow: var(--sombra-card);
-  padding: 18px;
-  margin: -28px 16px 16px 16px;
-  border: 1px solid var(--borda-suave);
-}
-
-.card-section {
-  background: var(--bg-card);
-  border-radius: var(--raio-card);
-  box-shadow: var(--sombra-card);
-  padding: 18px;
-  margin: 0 16px 16px 16px;
-  border: 1px solid var(--borda-suave);
-}
-
-/* Formulários acessíveis (RNF08) */
-.form-group {
-  margin-bottom: 16px;
-}
-
-.form-label {
-  display: block;
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: var(--texto-principal);
-  margin-bottom: 6px;
-}
-
-.form-hint {
-  display: block;
-  font-size: 0.78rem;
-  color: var(--texto-secundario);
-  margin-top: 4px;
-}
-
-.form-input, .form-textarea {
-  width: 100%;
-  padding: 12px 14px;
-  border: 1.5px solid var(--borda-suave);
-  border-radius: 12px;
-  font-size: 0.95rem;
-  color: var(--texto-principal);
-  background-color: #FFFFFF;
-  transition: border-color 0.2s;
-}
-
-.form-input:focus, .form-textarea:focus {
-  outline: none;
-  border-color: var(--ifrj-verde-escuro);
-}
-
-.btn-primary {
-  width: 100%;
-  padding: 14px;
-  background-color: var(--ifrj-verde-escuro);
-  color: #FFFFFF;
-  border: none;
-  border-radius: 12px;
-  font-size: 1rem;
-  font-weight: 700;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  transition: background-color 0.2s;
-}
-
-.btn-primary:hover:not(:disabled) {
-  background-color: #165220;
-}
-
-.btn-primary:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
-}
-
-/* Chips de seleção rápida para Turnos Habituais */
-.chips-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.chip {
-  padding: 8px 14px;
-  border-radius: 999px;
-  border: 1.5px solid var(--borda-suave);
-  background: #FFFFFF;
-  color: var(--texto-secundario);
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.chip.active {
-  background: var(--ifrj-verde-claro);
-  border-color: var(--ifrj-verde-escuro);
-  color: var(--ifrj-verde-escuro);
-}
-
-.alert-box {
-  padding: 12px 14px;
-  border-radius: 12px;
-  font-size: 0.88rem;
-  font-weight: 500;
-  margin-bottom: 14px;
-}
-
-.alert-success {
-  background-color: var(--ifrj-verde-claro);
-  color: var(--ifrj-verde-escuro);
-  border: 1px solid #B7DFC0;
-}
-
-.alert-error {
-  background-color: #FDECEA;
-  color: #9E1418;
-  border: 1px solid #F5C2C4;
-}
-
-/* Abas de alternância Login / Cadastro */
-.auth-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  background-color: #EAEFEA;
-  padding: 4px;
-  border-radius: 12px;
-  margin-bottom: 18px;
-}
-
-.auth-tab {
-  padding: 10px;
-  border: none;
-  border-radius: 9px;
-  font-size: 0.92rem;
-  font-weight: 700;
-  cursor: pointer;
-  background: transparent;
-  color: var(--texto-secundario);
-  transition: all 0.2s;
-}
-
-.auth-tab.active {
-  background-color: #FFFFFF;
-  color: var(--ifrj-verde-escuro);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
-}
-
-/* Cards de seleção de Papel (Comprador / Vendedor / Ambos) */
-.role-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-@media (min-width: 480px) {
-  .role-grid {
-    grid-template-columns: repeat(3, 1fr);
+@layer components {
+  .ifrj-card {
+    @apply bg-white rounded-2xl border border-[#D5DDD8] shadow-xs;
   }
-}
 
-.role-card {
-  padding: 12px 10px;
-  border: 1.5px solid var(--borda-suave);
-  border-radius: 12px;
-  background: #FFFFFF;
-  text-align: left;
-  cursor: pointer;
-  transition: all 0.15s;
-}
+  .ifrj-input {
+    @apply w-full rounded-xl border border-[#D5DDD8] bg-white px-3.5 py-2.5 text-sm text-[#1A1D1B]
+           placeholder:text-[#718078] transition
+           focus:border-[#1B6B38] focus:ring-2 focus:ring-[#1B6B38]/20 focus:outline-none;
+  }
 
-.role-card.active {
-  border-color: var(--ifrj-verde-escuro);
-  background-color: var(--ifrj-verde-claro);
-}
+  .ifrj-label {
+    @apply block text-xs font-semibold tracking-wide text-[#333D38] mb-1.5;
+  }
 
-.role-card-title {
-  display: block;
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: var(--texto-principal);
-}
+  .ifrj-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[#1B6B38] px-4 py-2.5
+           text-sm font-semibold text-white shadow-xs transition cursor-pointer
+           hover:bg-[#14522B] disabled:opacity-55 disabled:cursor-not-allowed;
+  }
 
-.role-card.active .role-card-title {
-  color: var(--ifrj-verde-escuro);
-}
+  .ifrj-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-[#D5DDD8] bg-white px-4 py-2.5
+           text-sm font-semibold text-[#1A1D1B] transition cursor-pointer
+           hover:bg-[#F4F6F5] disabled:opacity-55 disabled:cursor-not-allowed;
+  }
 
-.role-card-desc {
-  display: block;
-  font-size: 0.75rem;
-  color: var(--texto-secundario);
-  margin-top: 2px;
-}
-
-.form-select {
-  width: 100%;
-  padding: 12px 14px;
-  border: 1.5px solid var(--borda-suave);
-  border-radius: 12px;
-  font-size: 0.95rem;
-  color: var(--texto-principal);
-  background-color: #FFFFFF;
-}
-
-.form-select:focus {
-  outline: none;
-  border-color: var(--ifrj-verde-escuro);
-}
-
-/* Barra de Navegação Adaptativa estilo App Mobile (99Food) */
-.bottom-nav {
-  position: fixed;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 100%;
-  max-width: 680px;
-  background-color: #FFFFFF;
-  border-top: 1px solid var(--borda-suave);
-  display: flex;
-  justify-content: space-around;
-  padding: 8px 12px;
-  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.05);
-  z-index: 50;
-}
-
-.nav-item {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 6px;
-  border: none;
-  background: transparent;
-  color: var(--texto-secundario);
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  border-radius: 10px;
-}
-
-.nav-item.active {
-  color: var(--ifrj-verde-escuro);
-  background-color: var(--ifrj-verde-claro);
-}
-
-.app-shell-with-nav {
-  padding-bottom: 84px;
+  .ifrj-btn-danger {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#F5C2C9] bg-[#FDECEC] px-3.5 py-2
+           text-xs font-semibold text-[#C8102E] transition cursor-pointer
+           hover:bg-[#FAD6DB];
+  }
 }

@@ -1,49 +1,58 @@
--- Habilitar extensão para geração de UUIDs
+-- ============================================================================
+-- SISTEMA CANTINA SOLIDÁRIA IFRJ (CAMPUS NITERÓI)
+-- Schema Relacional Consolidado (Sprints 1 e 2 - Módulo M1 e M2)
+-- ============================================================================
+
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
--- 1. Tabela USUARIOS (vinculada ao auth.users do Supabase)[cite: 9]
-CREATE TABLE public.usuarios (
+-- 1. USUARIOS (RF01, RF15, RN12, RNF09)
+CREATE TABLE IF NOT EXISTS public.usuarios (
     id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-    nome VARCHAR(150) NOT NULL,
-    email VARCHAR(150) UNIQUE NOT NULL,
-    vinculo VARCHAR(50) NOT NULL, -- Estudante, Docente, Técnico-Administrativo, Terceirizado[cite: 1]
-    campus VARCHAR(100) NOT NULL DEFAULT 'Niterói',[cite: 1]
-    telefone VARCHAR(20) NOT NULL,
-    papel VARCHAR(30) NOT NULL CHECK (papel IN ('comprador', 'vendedor', 'ambos', 'admin')),[cite: 9]
-    ativo BOOLEAN NOT NULL DEFAULT TRUE, -- Suporte à suspensão de contas (RF15 / RN12)[cite: 9]
-    criado_em TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+    nome VARCHAR(120) NOT NULL,
+    email VARCHAR(160) NOT NULL UNIQUE,
+    vinculo VARCHAR(40) NOT NULL CHECK (vinculo IN ('estudante', 'docente', 'tecnico_administrativo', 'terceirizado')),
+    campus VARCHAR(80) NOT NULL DEFAULT 'Niterói',
+    telefone VARCHAR(25) NOT NULL,
+    papel VARCHAR(20) NOT NULL DEFAULT 'comprador' CHECK (papel IN ('comprador', 'vendedor', 'ambos', 'admin')),
+    ativo BOOLEAN NOT NULL DEFAULT TRUE,
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 2. Tabela PERFIS_VENDEDOR (relação 1 para 0..1 com USUARIOS)[cite: 9]
-CREATE TABLE public.perfis_vendedor (
+-- 2. PERFIS_VENDEDOR (RF14, RN12)
+CREATE TABLE IF NOT EXISTS public.perfis_vendedor (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    usuario_id UUID UNIQUE NOT NULL REFERENCES public.usuarios(id) ON DELETE CASCADE,
-    apresentacao TEXT,
-    turnos_habituais VARCHAR(100),
-    chave_pix VARCHAR(150) -- Opcional no MVP[cite: 9]
+    usuario_id UUID NOT NULL UNIQUE REFERENCES public.usuarios(id) ON DELETE CASCADE,
+    apresentacao TEXT NOT NULL DEFAULT '',
+    turnos_habituais VARCHAR(120) NOT NULL DEFAULT '',
+    chave_pix VARCHAR(140)
 );
 
--- 3. Tabela PRODUTOS[cite: 9]
-CREATE TABLE public.produtos (
+-- 3. PRODUTOS (RF02, RN03, RN06, RN10)
+CREATE TABLE IF NOT EXISTS public.produtos (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     vendedor_id UUID NOT NULL REFERENCES public.perfis_vendedor(id) ON DELETE CASCADE,
     nome VARCHAR(120) NOT NULL,
     descricao TEXT,
-    tipo VARCHAR(20) NOT NULL CHECK (tipo IN ('comida', 'bebida')),[cite: 2, 9]
+    tipo VARCHAR(20) NOT NULL CHECK (tipo IN ('comida', 'bebida')),
     categoria VARCHAR(60) NOT NULL,
-    preco_unitario NUMERIC(10, 2) NOT NULL CHECK (preco_unitario > 0),[cite: 9]
-    url_foto TEXT, -- Opcional no MVP[cite: 9]
-    disponivel BOOLEAN NOT NULL DEFAULT TRUE, -- FALSE = Esgotado na vitrine (RF05 / RN09)[cite: 9]
-    aceita_encomenda BOOLEAN NOT NULL DEFAULT TRUE, -- Regra RN10[cite: 9]
-    ativo BOOLEAN NOT NULL DEFAULT TRUE -- Soft delete / Pausa (RN06)[cite: 9]
+    preco_unitario NUMERIC(10, 2) NOT NULL CHECK (preco_unitario > 0),
+    url_foto TEXT,
+    disponivel BOOLEAN NOT NULL DEFAULT TRUE,
+    aceita_encomenda BOOLEAN NOT NULL DEFAULT TRUE,
+    ativo BOOLEAN NOT NULL DEFAULT TRUE
 );
 
--- 4. Tabela OFERTAS_DATA[cite: 9]
-CREATE TABLE public.ofertas_data (
+-- 4. OFERTAS_DATA (RF03, RN09)
+CREATE TABLE IF NOT EXISTS public.ofertas_data (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     produto_id UUID NOT NULL REFERENCES public.produtos(id) ON DELETE CASCADE,
     data_disponivel DATE NOT NULL,
-    turno VARCHAR(50), -- Opcional no MVP[cite: 9]
-    quantidade_prevista INTEGER CHECK (quantidade_prevista IS NULL OR quantidade_prevista >= 0), -- Opcional no MVP[cite: 9]
+    turno VARCHAR(50),
+    quantidade_prevista INTEGER CHECK (quantidade_prevista IS NULL OR quantidade_prevista >= 0),
     UNIQUE (produto_id, data_disponivel, turno)
 );
+
+-- Índices para garantir carregamento da vitrine < 2s (RNF03)
+CREATE INDEX IF NOT EXISTS idx_produtos_vendedor_ativo ON public.produtos(vendedor_id, ativo);
+CREATE INDEX IF NOT EXISTS idx_ofertas_data_disponivel ON public.ofertas_data(data_disponivel);
+CREATE INDEX IF NOT EXISTS idx_ofertas_produto_id ON public.ofertas_data(produto_id);

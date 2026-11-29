@@ -1,15 +1,15 @@
 import uuid
 from datetime import date
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status, File, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from app.database import supabase
 from app.models.produto_model import (
-    OfertaDataItem,
-    ProdutoCreate,
-    ProdutoUpdate,
     DisponibilidadePatch,
+    OfertaDataItem,
     OfertasDataCreate,
+    ProdutoCreate,
     ProdutoResponse,
+    ProdutoUpdate,
 )
 from app.services.auth_service import exigir_vendedor
 
@@ -21,16 +21,21 @@ def _obter_perfil_vendedor_id(usuario_id: str) -> str:
         supabase.table("perfis_vendedor")
         .select("id")
         .eq("usuario_id", usuario_id)
+        .limit(1)
         .execute()
     )
     if res.data:
         return res.data[0]["id"]
 
-    novo_perfil = supabase.table("perfis_vendedor").insert({"usuario_id": usuario_id}).execute()
+    novo_perfil = (
+        supabase.table("perfis_vendedor")
+        .insert({"usuario_id": usuario_id, "apresentacao": "", "turnos_habituais": ""})
+        .execute()
+    )
     if not novo_perfil.data:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Não foi possível localizar ou inicializar o perfil de vendedor."
+            detail="Não foi possível localizar ou inicializar o perfil comercial.",
         )
     return novo_perfil.data[0]["id"]
 
@@ -51,7 +56,6 @@ def _salvar_ofertas_produto(produto_id: str, ofertas: List[OfertaDataItem]) -> L
     if not ofertas:
         return []
 
-    # Evita duplicidade pela constraint UNIQUE (produto_id, data_disponivel, turno)
     unicas = {}
     for item in ofertas:
         chave = (item.data_disponivel.isoformat(), item.turno)
@@ -73,28 +77,62 @@ def _validar_propriedade_produto(produto_id: str, perfil_vendedor_id: str) -> di
         .select("*")
         .eq("id", produto_id)
         .eq("ativo", True)
+        .limit(1)
         .execute()
     )
     if not res.data:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Produto não encontrado."
+            detail="Produto não encontrado.",
         )
     produto = res.data[0]
     if produto["vendedor_id"] != perfil_vendedor_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Você não tem permissão para alterar este produto."
+            detail="Você não tem permissão para alterar este produto.",
         )
     return produto
+
+
+@router.post("/upload-foto", status_code=status.HTTP_201_CREATED)
+async def upload_foto_produto(
+    arquivo: UploadFile = File(...),
+    vendedor: dict = Depends(exigir_vendedor),
+):
+    """Envia foto opcional do produto para o bucket 'produtos-fotos' do Supabase Storage."""
+    tipos_permitidos = {"image/jpeg", "image/png", "image/webp", "image/jpg"}
+    if arquivo.content_type not in tipos_permitidos:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Formato inválido. Utilize JPG, PNG ou WEBP.",
+        )
+
+    conteudo = await arquivo.read()
+    if len(conteudo) > 5 * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A imagem deve ter no máximo 5 MB.",
+        )
+
+    extensao = arquivo.filename.rsplit(".", 1)[-1].lower() if "." in (arquivo.filename or "") else "jpg"
+    caminho_storage = f"{vendedor['id']}/{uuid.uuid4()}.{extensao}"
+
+    supabase.storage.from_("produtos-fotos").upload(
+        path=caminho_storage,
+        file=conteudo,
+        file_options={"content-type": arquivo.content_type},
+    )
+
+    url_publica = supabase.storage.from_("produtos-fotos").get_public_url(caminho_storage)
+    return {"url_foto": url_publica}
 
 
 @router.post("", response_model=ProdutoResponse, status_code=status.HTTP_201_CREATED)
 def criar_produto(
     dados: ProdutoCreate,
-    vendedor: dict = Depends(exigir_vendedor)
+    vendedor: dict = Depends(exigir_vendedor),
 ):
-    """Cadastra um produto no catálogo do vendedor autenticado (RF02)."""
+    """Cadastra um novo produto no catálogo do vendedor (RF02)."""
     perfil_vendedor_id = _obter_perfil_vendedor_id(vendedor["id"])
 
     payload = dados.model_dump(exclude={"datas_oferta"})
@@ -105,26 +143,26 @@ def criar_produto(
     if not res.data:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Erro ao cadastrar o produto."
+            detail="Erro ao cadastrar o produto.",
         )
 
     produto_criado = res.data[0]
-    ofertas_salvas = []
-    if dados.datas_oferta:
-        ofertas_salvas = _salvar_ofertas_produto(produto_criado["id"], dados.datas_oferta)
-
-    produto_criado["datas_oferta"] = ofertas_salvas
+    produto_criado["datas_oferta"] = (
+        _salvar_ofertas_produto(produto_criado["id"], dados.datas_oferta)
+        if dados.datas_oferta
+        else []
+    )
     return produto_criado
 
 
 @router.get("", response_model=List[ProdutoResponse])
 def listar_produtos(
-    vendedor_id: Optional[str] = Query(None, description="Filtrar por ID do perfil de vendedor"),
-    categoria: Optional[str] = Query(None, description="Filtrar por categoria"),
-    data: Optional[date] = Query(None, description="Filtrar por data disponível (YYYY-MM-DD)"),
-    apenas_disponiveis: bool = Query(False, description="Exibir apenas itens não esgotados")
+    vendedor_id: Optional[str] = Query(None),
+    categoria: Optional[str] = Query(None),
+    data: Optional[date] = Query(None),
+    apenas_disponiveis: bool = Query(False),
 ):
-    """Lista produtos ativos (RN06) com suporte a filtros de vitrine e painel do vendedor."""
+    """Lista produtos ativos com carregamento em lote de ofertas (RN06, RNF03)."""
     query = supabase.table("produtos").select("*").eq("ativo", True)
 
     if vendedor_id:
@@ -134,67 +172,50 @@ def listar_produtos(
     if apenas_disponiveis:
         query = query.eq("disponivel", True)
 
-    res = query.execute()
-    produtos = res.data or []
+    produtos = query.execute().data or []
+    if not produtos:
+        return []
 
-    ids_na_data = None
-    if data:
-        ofertas_res = (
-            supabase.table("ofertas_data")
-            .select("produto_id")
-            .eq("data_disponivel", data.isoformat())
-            .execute()
+    ids_produtos = [p["id"] for p in produtos]
+    ofertas_res = (
+        supabase.table("ofertas_data")
+        .select("produto_id, data_disponivel, turno, quantidade_prevista")
+        .in_("produto_id", ids_produtos)
+        .order("data_disponivel")
+        .execute()
+    )
+
+    ofertas_por_produto = {}
+    ids_na_data = set()
+    for of in ofertas_res.data or []:
+        pid = of["produto_id"]
+        ofertas_por_produto.setdefault(pid, []).append(
+            {
+                "data_disponivel": of["data_disponivel"],
+                "turno": of.get("turno"),
+                "quantidade_prevista": of.get("quantidade_prevista"),
+            }
         )
-        ids_na_data = {item["produto_id"] for item in (ofertas_res.data or [])}
+        if data and of["data_disponivel"] == data.isoformat():
+            ids_na_data.add(pid)
 
     resultado = []
     for prod in produtos:
-        if ids_na_data is not None and prod["id"] not in ids_na_data:
+        if data and prod["id"] not in ids_na_data:
             continue
-        prod["datas_oferta"] = _buscar_ofertas_produto(prod["id"])
+        prod["datas_oferta"] = ofertas_por_produto.get(prod["id"], [])
         resultado.append(prod)
 
     return resultado
 
-@router.post("/upload-foto", status_code=status.HTTP_201_CREATED)
-async def upload_foto_produto(
-    arquivo: UploadFile = File(...),
-    vendedor: dict = Depends(exigir_vendedor)
-):
-    """Faz upload opcional da foto do produto para o Supabase Storage."""
-    tipos_permitidos = {"image/jpeg", "image/png", "image/webp", "image/jpg"}
-    if arquivo.content_type not in tipos_permitidos:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Formato inválido. Envie uma imagem JPG, PNG ou WEBP."
-        )
-
-    conteudo = await arquivo.read()
-    if len(conteudo) > 5 * 1024 * 1024:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="A imagem deve ter no máximo 5 MB."
-        )
-
-    extensao = arquivo.filename.split(".")[-1].lower() if "." in arquivo.filename else "jpg"
-    caminho_storage = f"{vendedor['id']}/{uuid.uuid4()}.{extensao}"
-
-    supabase.storage.from_("produtos-fotos").upload(
-        path=caminho_storage,
-        file=conteudo,
-        file_options={"content-type": arquivo.content_type}
-    )
-
-    url_publica = supabase.storage.from_("produtos-fotos").get_public_url(caminho_storage)
-    return {"url_foto": url_publica}
 
 @router.put("/{produto_id}", response_model=ProdutoResponse)
 def atualizar_produto(
     produto_id: str,
     dados: ProdutoUpdate,
-    vendedor: dict = Depends(exigir_vendedor)
+    vendedor: dict = Depends(exigir_vendedor),
 ):
-    """Atualiza os dados de um produto do vendedor autenticado (RF02)."""
+    """Atualiza os dados de um produto pertencente ao vendedor autenticado (RF02)."""
     perfil_vendedor_id = _obter_perfil_vendedor_id(vendedor["id"])
     _validar_propriedade_produto(produto_id, perfil_vendedor_id)
 
@@ -202,19 +223,14 @@ def atualizar_produto(
     if not payload:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Nenhum campo enviado para atualização."
+            detail="Nenhum campo enviado para atualização.",
         )
 
-    res = (
-        supabase.table("produtos")
-        .update(payload)
-        .eq("id", produto_id)
-        .execute()
-    )
+    res = supabase.table("produtos").update(payload).eq("id", produto_id).execute()
     if not res.data:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Erro ao atualizar o produto."
+            detail="Erro ao atualizar o produto.",
         )
 
     atualizado = res.data[0]
@@ -226,9 +242,9 @@ def atualizar_produto(
 def alternar_disponibilidade(
     produto_id: str,
     dados: DisponibilidadePatch,
-    vendedor: dict = Depends(exigir_vendedor)
+    vendedor: dict = Depends(exigir_vendedor),
 ):
-    """Alterna rapidamente entre Disponível (True) e Esgotado (False) (RF02 / RF05)."""
+    """Alterna o status Disponível/Esgotado na vitrine (RF02, RF05)."""
     perfil_vendedor_id = _obter_perfil_vendedor_id(vendedor["id"])
     _validar_propriedade_produto(produto_id, perfil_vendedor_id)
 
@@ -238,12 +254,6 @@ def alternar_disponibilidade(
         .eq("id", produto_id)
         .execute()
     )
-    if not res.data:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Erro ao alterar disponibilidade do produto."
-        )
-
     atualizado = res.data[0]
     atualizado["datas_oferta"] = _buscar_ofertas_produto(produto_id)
     return atualizado
@@ -253,23 +263,22 @@ def alternar_disponibilidade(
 def vincular_datas_oferta(
     produto_id: str,
     dados: OfertasDataCreate,
-    vendedor: dict = Depends(exigir_vendedor)
+    vendedor: dict = Depends(exigir_vendedor),
 ):
-    """Configura as datas de disponibilidade do produto na tabela OFERTAS_DATA (RF03)."""
+    """Substitui/vincula as datas de oferta do produto na tabela OFERTAS_DATA (RF03)."""
     perfil_vendedor_id = _obter_perfil_vendedor_id(vendedor["id"])
     produto = _validar_propriedade_produto(produto_id, perfil_vendedor_id)
 
-    ofertas_salvas = _salvar_ofertas_produto(produto_id, dados.ofertas)
-    produto["datas_oferta"] = ofertas_salvas
+    produto["datas_oferta"] = _salvar_ofertas_produto(produto_id, dados.ofertas)
     return produto
 
 
 @router.delete("/{produto_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remover_produto(
     produto_id: str,
-    vendedor: dict = Depends(exigir_vendedor)
+    vendedor: dict = Depends(exigir_vendedor),
 ):
-    """Exclusão lógica (soft delete via coluna ativo = false) conforme RN06."""
+    """Exclusão lógica (soft delete via ativo = false) preservando histórico (RN06)."""
     perfil_vendedor_id = _obter_perfil_vendedor_id(vendedor["id"])
     _validar_propriedade_produto(produto_id, perfil_vendedor_id)
 

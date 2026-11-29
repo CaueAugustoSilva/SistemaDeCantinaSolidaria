@@ -16,7 +16,9 @@ class OfertaVitrineItem(BaseModel):
 class ProdutoVitrineItem(BaseModel):
     id: str
     vendedor_id: str
+    vendedor_usuario_id: str
     vendedor_nome: str
+    vendedor_turnos: Optional[str] = None
     nome: str
     descricao: Optional[str] = None
     tipo: str
@@ -42,26 +44,14 @@ class VitrineResponse(BaseModel):
 
 @router.get("", response_model=VitrineResponse)
 def consultar_vitrine(
-    data: Optional[date] = Query(
-        None,
-        description="Data de retirada desejada (padrão: data atual)"
-    ),
-    categoria: Optional[str] = Query(
-        None,
-        description="Filtrar por categoria do produto"
-    ),
-    vendedor_id: Optional[str] = Query(
-        None,
-        description="Filtrar por ID do perfil do vendedor"
-    ),
+    data: Optional[date] = Query(None, description="Data de retirada desejada (padrão: hoje)"),
+    categoria: Optional[str] = Query(None, description="Filtrar por categoria"),
+    vendedor_id: Optional[str] = Query(None, description="Filtrar por ID do perfil do vendedor"),
 ):
-    """
-    Retorna os produtos ativos ofertados na data selecionada (RF04, RF05, RN09, RNF03).
-    """
+    """Consulta otimizada da vitrine digital (RF04, RF05, RN09, RN12, RNF03)."""
     hoje = date.today()
     data_alvo = data if data is not None else hoje
 
-    # RN09: Não exibe ofertas de datas passadas anteriores a hoje
     if data_alvo < hoje:
         return VitrineResponse(
             data_consultada=data_alvo,
@@ -70,14 +60,14 @@ def consultar_vitrine(
             vendedores_disponiveis=[],
         )
 
-    # 1. Busca todas as ofertas cadastradas exatamente para a data_alvo
-    ofertas_res = (
+    ofertas_lista = (
         supabase.table("ofertas_data")
         .select("produto_id, data_disponivel, turno, quantidade_prevista")
         .eq("data_disponivel", data_alvo.isoformat())
         .execute()
+        .data
+        or []
     )
-    ofertas_lista = ofertas_res.data or []
     if not ofertas_lista:
         return VitrineResponse(
             data_consultada=data_alvo,
@@ -88,23 +78,23 @@ def consultar_vitrine(
 
     ofertas_por_produto = {}
     for of in ofertas_lista:
-        ofertas_por_produto.setdefault(of["produto_id"], []).append({
-            "data_disponivel": of["data_disponivel"],
-            "turno": of.get("turno"),
-            "quantidade_prevista": of.get("quantidade_prevista"),
-        })
+        ofertas_por_produto.setdefault(of["produto_id"], []).append(
+            {
+                "data_disponivel": of["data_disponivel"],
+                "turno": of.get("turno"),
+                "quantidade_prevista": of.get("quantidade_prevista"),
+            }
+        )
 
-    ids_produtos_ofertados = list(ofertas_por_produto.keys())
-
-    # 2. Busca em lote os produtos ativos (RN09: ativo = true) vinculados às ofertas da data
-    produtos_res = (
+    produtos_ativos = (
         supabase.table("produtos")
         .select("*")
         .eq("ativo", True)
-        .in_("id", ids_produtos_ofertados)
+        .in_("id", list(ofertas_por_produto.keys()))
         .execute()
+        .data
+        or []
     )
-    produtos_ativos = produtos_res.data or []
     if not produtos_ativos:
         return VitrineResponse(
             data_consultada=data_alvo,
@@ -113,15 +103,15 @@ def consultar_vitrine(
             vendedores_disponiveis=[],
         )
 
-    # 3. Busca em lote os nomes dos vendedores (perfis_vendedor -> usuarios)
     ids_vendedores = list({p["vendedor_id"] for p in produtos_ativos})
-    perfis_res = (
+    perfis = (
         supabase.table("perfis_vendedor")
-        .select("id, usuario_id")
+        .select("id, usuario_id, turnos_habituais")
         .in_("id", ids_vendedores)
         .execute()
+        .data
+        or []
     )
-    perfis = perfis_res.data or []
 
     ids_usuarios = list({pf["usuario_id"] for pf in perfis if pf.get("usuario_id")})
     usuarios_map = {}
@@ -129,31 +119,31 @@ def consultar_vitrine(
         users_res = (
             supabase.table("usuarios")
             .select("id, nome")
+            .eq("ativo", True)
             .in_("id", ids_usuarios)
             .execute()
         )
         usuarios_map = {u["id"]: u["nome"] for u in (users_res.data or [])}
 
-    vendedores_map = {}
+    perfis_map = {}
     for pf in perfis:
-        nome_exibicao = (
-            pf.get("nome_loja")
-            or usuarios_map.get(pf.get("usuario_id"))
-            or "Vendedor do Campus"
-        )
-        vendedores_map[pf["id"]] = nome_exibicao
+        uid = pf.get("usuario_id", "")
+        perfis_map[pf["id"]] = {
+            "usuario_id": uid,
+            "nome": usuarios_map.get(uid, "Vendedor do Campus"),
+            "turnos": pf.get("turnos_habituais") or "",
+        }
 
-    # Monta opções dinâmicas de filtro para a data selecionada
     categorias_disponiveis = sorted({p["categoria"] for p in produtos_ativos if p.get("categoria")})
     vendedores_disponiveis = sorted(
         [
-            VendedorFiltroItem(id=vid, nome=vendedores_map.get(vid, "Vendedor do Campus"))
+            VendedorFiltroItem(id=vid, nome=perfis_map.get(vid, {}).get("nome", "Vendedor do Campus"))
             for vid in ids_vendedores
+            if vid in perfis_map
         ],
-        key=lambda v: v.nome.lower()
+        key=lambda v: v.nome.lower(),
     )
 
-    # Aplica filtros opcionais de categoria e vendedor_id
     produtos_filtrados = []
     for p in produtos_ativos:
         if categoria and p["categoria"].strip().lower() != categoria.strip().lower():
@@ -161,11 +151,17 @@ def consultar_vitrine(
         if vendedor_id and p["vendedor_id"] != vendedor_id:
             continue
 
+        info_vendedor = perfis_map.get(p["vendedor_id"])
+        if not info_vendedor:
+            continue
+
         produtos_filtrados.append(
             ProdutoVitrineItem(
                 id=p["id"],
                 vendedor_id=p["vendedor_id"],
-                vendedor_nome=vendedores_map.get(p["vendedor_id"], "Vendedor do Campus"),
+                vendedor_usuario_id=info_vendedor["usuario_id"],
+                vendedor_nome=info_vendedor["nome"],
+                vendedor_turnos=info_vendedor["turnos"],
                 nome=p["nome"],
                 descricao=p.get("descricao"),
                 tipo=p["tipo"],
@@ -178,7 +174,6 @@ def consultar_vitrine(
             )
         )
 
-    # Ordena: itens disponíveis primeiro, esgotados por último
     produtos_filtrados.sort(key=lambda item: (not item.disponivel, item.nome.lower()))
 
     return VitrineResponse(

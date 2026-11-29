@@ -1,68 +1,55 @@
 import { useState } from 'react';
-import { LogIn, UserPlus, AlertCircle, Utensils } from 'lucide-react';
+import { LogIn, UserPlus, Store, ShoppingBag, Users, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { apiRequest } from '../services/api';
 
-const VINCULOS_OPCOES = ['Estudante', 'Servidor', 'Terceirizado'];
-
-const PAPEIS_OPCOES = [
-  {
-    valor: 'comprador',
-    titulo: 'Comprador',
-    descricao: 'Encomendar lanches no campus',
-  },
-  {
-    valor: 'vendedor',
-    titulo: 'Vendedor',
-    descricao: 'Divulgar e vender produtos',
-  },
-  {
-    valor: 'ambos',
-    titulo: 'Ambos',
-    descricao: 'Comprar e vender na cantina',
-  },
-];
+const CADASTRO_INICIAL = {
+  nome: '',
+  email: '',
+  senha: '',
+  vinculo: 'estudante',
+  campus: 'Niterói',
+  telefone: '',
+  papel: 'comprador',
+  apresentacao: '',
+  turnos_habituais: '',
+  chave_pix: '',
+};
 
 export default function AuthPage({ onAutenticado }) {
   const [modo, setModo] = useState('login'); // 'login' | 'cadastro'
+  const [emailLogin, setEmailLogin] = useState('');
+  const [senhaLogin, setSenhaLogin] = useState('');
+  const [cadastro, setCadastro] = useState(CADASTRO_INICIAL);
+
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
+  const [aviso, setAviso] = useState('');
 
-  // Campos de Login
-  const [loginEmail, setLoginEmail] = useState('');
-  const [loginSenha, setLoginSenha] = useState('');
+  const incluiVendedor = cadastro.papel === 'vendedor' || cadastro.papel === 'ambos';
 
-  // Campos de Cadastro
-  const [nome, setNome] = useState('');
-  const [email, setEmail] = useState('');
-  const [senha, setSenha] = useState('');
-  const [vinculo, setVinculo] = useState('Estudante');
-  const [campus, setCampus] = useState('Niterói');
-  const [telefone, setTelefone] = useState('');
-  const [papel, setPapel] = useState('comprador');
-
-  function alternarModo(novoModo) {
-    setModo(novoModo);
-    setErro('');
+  function handleCadastroChange(e) {
+    const { name, value } = e.target;
+    setCadastro((prev) => ({ ...prev, [name]: value }));
   }
 
   async function handleLogin(e) {
     e.preventDefault();
-    setCarregando(true);
     setErro('');
+    setAviso('');
 
     try {
-      const resposta = await apiRequest('/usuarios/login', {
+      setCarregando(true);
+      const res = await apiRequest('/usuarios/login', {
         method: 'POST',
         body: JSON.stringify({
-          email: loginEmail.trim(),
-          senha: loginSenha,
+          email: emailLogin.trim(),
+          senha: senhaLogin,
         }),
       });
-
-      localStorage.setItem('cantina_token', resposta.access_token);
-      onAutenticado(resposta.usuario);
+      localStorage.setItem('cantina_token', res.access_token);
+      onAutenticado(res.usuario);
     } catch (err) {
-      setErro(err.message || 'Falha ao autenticar. Verifique seu e-mail e senha.');
+      setErro(err.message || 'Não foi possível entrar. Verifique seus dados.');
     } finally {
       setCarregando(false);
     }
@@ -70,262 +57,353 @@ export default function AuthPage({ onAutenticado }) {
 
   async function handleCadastro(e) {
     e.preventDefault();
-    setCarregando(true);
     setErro('');
+    setAviso('');
 
     try {
-      // 1. Cria a conta no back-end (Supabase Auth + public.usuarios)
+      setCarregando(true);
       await apiRequest('/usuarios/cadastro', {
         method: 'POST',
         body: JSON.stringify({
-          nome: nome.trim(),
-          email: email.trim(),
-          senha,
-          vinculo,
-          campus: campus.trim() || 'Niterói',
-          telefone: telefone.trim(),
-          papel,
+          ...cadastro,
+          nome: cadastro.nome.trim(),
+          email: cadastro.email.trim(),
+          telefone: cadastro.telefone.trim(),
+          chave_pix: cadastro.chave_pix.trim() || null,
         }),
       });
 
-      // 2. Realiza login automático para já obter o JWT e redirecionar conforme o papel
+      // Autentica automaticamente após o cadastro bem-sucedido
       const loginRes = await apiRequest('/usuarios/login', {
         method: 'POST',
         body: JSON.stringify({
-          email: email.trim(),
-          senha,
+          email: cadastro.email.trim(),
+          senha: cadastro.senha,
         }),
       });
-
       localStorage.setItem('cantina_token', loginRes.access_token);
       onAutenticado(loginRes.usuario);
     } catch (err) {
-      setErro(err.message || 'Não foi possível concluir o cadastro.');
+      setErro(err.message || 'Erro ao concluir o cadastro.');
     } finally {
       setCarregando(false);
     }
   }
 
   return (
-    <div className="app-shell">
-      {/* Cabeçalho Institucional IFRJ estilo 99Food */}
-      <header className="store-banner">
-        <div className="store-banner-top">
-          <span className="badge-campus">
-            <span className="badge-dot-red" />
-            IFRJ • Economia Solidária
-          </span>
-          <Utensils size={20} />
-        </div>
-        <h1 style={{ fontSize: '1.45rem', fontWeight: 800 }}>Cantina Solidária</h1>
-        <p style={{ fontSize: '0.9rem', opacity: 0.92, marginTop: 4 }}>
-          Alimentação colaborativa entre estudantes e servidores do campus.
-        </p>
-      </header>
-
-      {/* Cartão Principal Sobreposto */}
-      <main className="card-99">
-        <div className="auth-tabs" role="tablist" aria-label="Opções de acesso">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={modo === 'login'}
-            className={`auth-tab ${modo === 'login' ? 'active' : ''}`}
-            onClick={() => alternarModo('login')}
-          >
-            Entrar
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={modo === 'cadastro'}
-            className={`auth-tab ${modo === 'cadastro' ? 'active' : ''}`}
-            onClick={() => alternarModo('cadastro')}
-          >
-            Criar Conta
-          </button>
-        </div>
-
-        {erro && (
-          <div
-            role="alert"
-            className="alert-box alert-error"
-            style={{ display: 'flex', alignItems: 'center', gap: 8 }}
-          >
-            <AlertCircle size={18} style={{ flexShrink: 0 }} />
-            <span>{erro}</span>
+    <div className="min-h-screen bg-[#F4F6F5] flex flex-col justify-center px-4 py-8">
+      <div className="w-full max-w-md mx-auto space-y-5">
+        {/* Identidade Institucional */}
+        <div className="text-center space-y-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E8F5EC] border border-[#1B6B38]/20 text-[#1B6B38] text-xs font-bold">
+            <span className="w-2 h-2 rounded-full bg-[#C8102E]" />
+            Instituto Federal do Rio de Janeiro
           </div>
-        )}
+          <h1 className="text-2xl font-extrabold text-[#0F3D20] tracking-tight">
+            Cantina Solidária IFRJ
+          </h1>
+          <p className="text-xs sm:text-sm text-[#4A5550]">
+            Vitrine digital e encomendas da comunidade acadêmica • Campus Niterói
+          </p>
+        </div>
 
-        {modo === 'login' ? (
-          <form onSubmit={handleLogin}>
-            <div className="form-group">
-              <label htmlFor="login-email" className="form-label">
-                E-mail cadastrado
-              </label>
-              <input
-                id="login-email"
-                type="email"
-                className="form-input"
-                placeholder="seu.nome@aluno.ifrj.edu.br"
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="login-senha" className="form-label">
-                Senha
-              </label>
-              <input
-                id="login-senha"
-                type="password"
-                className="form-input"
-                placeholder="Digite sua senha"
-                value={loginSenha}
-                onChange={(e) => setLoginSenha(e.target.value)}
-                required
-              />
-            </div>
-
-            <button type="submit" className="btn-primary" disabled={carregando}>
-              <LogIn size={18} />
-              {carregando ? 'Entrando...' : 'Entrar na Cantina'}
+        {/* Cartão Principal */}
+        <div className="ifrj-card overflow-hidden">
+          {/* Seletor de Aba */}
+          <div role="tablist" className="grid grid-cols-2 border-b border-[#D5DDD8] bg-[#F4F6F5]/60">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={modo === 'login'}
+              onClick={() => {
+                setModo('login');
+                setErro('');
+              }}
+              className={`py-3.5 text-sm font-bold inline-flex items-center justify-center gap-2 border-b-2 transition cursor-pointer ${
+                modo === 'login'
+                  ? 'bg-white border-[#1B6B38] text-[#1B6B38]'
+                  : 'border-transparent text-[#4A5550] hover:text-[#1A1D1B]'
+              }`}
+            >
+              <LogIn size={16} />
+              Entrar
             </button>
-          </form>
-        ) : (
-          <form onSubmit={handleCadastro}>
-            <div className="form-group">
-              <label htmlFor="cad-nome" className="form-label">
-                Nome completo
-              </label>
-              <input
-                id="cad-nome"
-                type="text"
-                className="form-input"
-                minLength={2}
-                maxLength={150}
-                placeholder="Ex: Ana Clara Souza"
-                value={nome}
-                onChange={(e) => setNome(e.target.value)}
-                required
-              />
-            </div>
 
-            <div className="form-group">
-              <label htmlFor="cad-email" className="form-label">
-                E-mail
-              </label>
-              <input
-                id="cad-email"
-                type="email"
-                className="form-input"
-                placeholder="seu.email@ifrj.edu.br"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={modo === 'cadastro'}
+              onClick={() => {
+                setModo('cadastro');
+                setErro('');
+              }}
+              className={`py-3.5 text-sm font-bold inline-flex items-center justify-center gap-2 border-b-2 transition cursor-pointer ${
+                modo === 'cadastro'
+                  ? 'bg-white border-[#1B6B38] text-[#1B6B38]'
+                  : 'border-transparent text-[#4A5550] hover:text-[#1A1D1B]'
+              }`}
+            >
+              <UserPlus size={16} />
+              Criar Conta
+            </button>
+          </div>
 
-            <div className="form-group">
-              <label htmlFor="cad-senha" className="form-label">
-                Senha (mínimo 6 caracteres)
-              </label>
-              <input
-                id="cad-senha"
-                type="password"
-                className="form-input"
-                minLength={6}
-                placeholder="Crie uma senha segura"
-                value={senha}
-                onChange={(e) => setSenha(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="cad-vinculo" className="form-label">
-                Vínculo com o IFRJ
-              </label>
-              <select
-                id="cad-vinculo"
-                className="form-select"
-                value={vinculo}
-                onChange={(e) => setVinculo(e.target.value)}
-                required
-              >
-                {VINCULOS_OPCOES.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="cad-campus" className="form-label">
-                Campus
-              </label>
-              <input
-                id="cad-campus"
-                type="text"
-                className="form-input"
-                maxLength={100}
-                value={campus}
-                onChange={(e) => setCampus(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="cad-telefone" className="form-label">
-                Telefone / WhatsApp
-              </label>
-              <input
-                id="cad-telefone"
-                type="tel"
-                className="form-input"
-                minLength={8}
-                maxLength={20}
-                placeholder="(21) 99999-9999"
-                value={telefone}
-                onChange={(e) => setTelefone(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <span className="form-label" id="grupo-papel-label">
-                Como você deseja atuar na Cantina?
-              </span>
-              <div className="role-grid" role="radiogroup" aria-labelledby="grupo-papel-label">
-                {PAPEIS_OPCOES.map((opcao) => {
-                  const selecionado = papel === opcao.valor;
-                  return (
-                    <button
-                      key={opcao.valor}
-                      type="button"
-                      role="radio"
-                      aria-checked={selecionado}
-                      className={`role-card ${selecionado ? 'active' : ''}`}
-                      onClick={() => setPapel(opcao.valor)}
-                    >
-                      <span className="role-card-title">{opcao.titulo}</span>
-                      <span className="role-card-desc">{opcao.descricao}</span>
-                    </button>
-                  );
-                })}
+          <div className="p-5 sm:p-6 space-y-4">
+            {erro && (
+              <div role="alert" className="p-3 rounded-xl bg-[#FDECEC] border border-[#F5C2C9] text-[#C8102E] text-xs font-medium flex items-start gap-2">
+                <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                <span>{erro}</span>
               </div>
-            </div>
+            )}
 
-            <button type="submit" className="btn-primary" disabled={carregando}>
-              <UserPlus size={18} />
-              {carregando ? 'Criando conta...' : 'Concluir Cadastro'}
-            </button>
-          </form>
-        )}
-      </main>
+            {aviso && (
+              <div role="status" className="p-3 rounded-xl bg-[#E8F5EC] border border-[#1B6B38]/30 text-[#1B6B38] text-xs font-medium flex items-start gap-2">
+                <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
+                <span>{aviso}</span>
+              </div>
+            )}
+
+            {modo === 'login' ? (
+              <form onSubmit={handleLogin} className="space-y-4">
+                <div>
+                  <label htmlFor="login-email" className="ifrj-label">
+                    E-mail institucional ou pessoal *
+                  </label>
+                  <input
+                    id="login-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={emailLogin}
+                    onChange={(e) => setEmailLogin(e.target.value)}
+                    placeholder="seu.nome@aluno.ifrj.edu.br"
+                    className="ifrj-input"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="login-senha" className="ifrj-label">
+                    Senha *
+                  </label>
+                  <input
+                    id="login-senha"
+                    type="password"
+                    required
+                    autoComplete="current-password"
+                    value={senhaLogin}
+                    onChange={(e) => setSenhaLogin(e.target.value)}
+                    placeholder="Digite sua senha"
+                    className="ifrj-input"
+                  />
+                </div>
+
+                <button type="submit" disabled={carregando} className="ifrj-btn-primary w-full">
+                  {carregando ? 'Autenticando...' : 'Acessar Cantina Solidária'}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleCadastro} className="space-y-4">
+                <div>
+                  <label htmlFor="cad-nome" className="ifrj-label">
+                    Nome completo *
+                  </label>
+                  <input
+                    id="cad-nome"
+                    name="nome"
+                    type="text"
+                    required
+                    minLength={3}
+                    value={cadastro.nome}
+                    onChange={handleCadastroChange}
+                    placeholder="Ex: Ana Clara Souza"
+                    className="ifrj-input"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="cad-vinculo" className="ifrj-label">
+                      Vínculo no IFRJ *
+                    </label>
+                    <select
+                      id="cad-vinculo"
+                      name="vinculo"
+                      value={cadastro.vinculo}
+                      onChange={handleCadastroChange}
+                      className="ifrj-input"
+                    >
+                      <option value="estudante">Estudante</option>
+                      <option value="docente">Docente</option>
+                      <option value="tecnico_administrativo">Técnico-Administrativo</option>
+                      <option value="terceirizado">Terceirizado Autorizado</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="cad-campus" className="ifrj-label">
+                      Campus *
+                    </label>
+                    <input
+                      id="cad-campus"
+                      name="campus"
+                      type="text"
+                      required
+                      value={cadastro.campus}
+                      onChange={handleCadastroChange}
+                      className="ifrj-input"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="cad-email" className="ifrj-label">
+                      E-mail *
+                    </label>
+                    <input
+                      id="cad-email"
+                      name="email"
+                      type="email"
+                      required
+                      value={cadastro.email}
+                      onChange={handleCadastroChange}
+                      placeholder="voce@email.com"
+                      className="ifrj-input"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="cad-telefone" className="ifrj-label">
+                      WhatsApp / Telefone *
+                    </label>
+                    <input
+                      id="cad-telefone"
+                      name="telefone"
+                      type="tel"
+                      required
+                      value={cadastro.telefone}
+                      onChange={handleCadastroChange}
+                      placeholder="(21) 99999-9999"
+                      className="ifrj-input"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="cad-senha" className="ifrj-label">
+                    Senha (mínimo 6 caracteres) *
+                  </label>
+                  <input
+                    id="cad-senha"
+                    name="senha"
+                    type="password"
+                    required
+                    minLength={6}
+                    value={cadastro.senha}
+                    onChange={handleCadastroChange}
+                    placeholder="Crie uma senha segura"
+                    className="ifrj-input"
+                  />
+                </div>
+
+                {/* Seletor de Papel (HU01 - sem opção de admin) */}
+                <div>
+                  <span className="ifrj-label">Como você deseja participar? *</span>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { id: 'comprador', label: 'Comprador', icon: ShoppingBag },
+                      { id: 'vendedor', label: 'Vendedor', icon: Store },
+                      { id: 'ambos', label: 'Ambos', icon: Users },
+                    ].map((item) => {
+                      const Icone = item.icon;
+                      const ativo = cadastro.papel === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setCadastro((prev) => ({ ...prev, papel: item.id }))}
+                          className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition cursor-pointer ${
+                            ativo
+                              ? 'border-[#1B6B38] bg-[#E8F5EC] text-[#1B6B38]'
+                              : 'border-[#D5DDD8] bg-white text-[#4A5550] hover:bg-[#F4F6F5]'
+                          }`}
+                        >
+                          <Icone size={16} />
+                          <span>{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Campos Comerciais Opcionais/Iniciais se Vendedor ou Ambos (RF14) */}
+                {incluiVendedor && (
+                  <div className="p-3.5 rounded-xl bg-[#E8F5EC]/60 border border-[#1B6B38]/20 space-y-3">
+                    <p className="text-xs font-bold text-[#0F3D20]">
+                      Dados Iniciais do Perfil Comercial
+                    </p>
+
+                    <div>
+                      <label htmlFor="cad-apresentacao" className="ifrj-label">
+                        Apresentação (o que você vende)
+                      </label>
+                      <input
+                        id="cad-apresentacao"
+                        name="apresentacao"
+                        type="text"
+                        value={cadastro.apresentacao}
+                        onChange={handleCadastroChange}
+                        placeholder="Ex: Bolos caseiros, salgados assados e sucos naturais"
+                        className="ifrj-input"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="cad-turnos" className="ifrj-label">
+                          Turnos habituais
+                        </label>
+                        <input
+                          id="cad-turnos"
+                          name="turnos_habituais"
+                          type="text"
+                          value={cadastro.turnos_habituais}
+                          onChange={handleCadastroChange}
+                          placeholder="Ex: Manhã e Tarde"
+                          className="ifrj-input"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="cad-pix" className="ifrj-label">
+                          Chave Pix (opcional)
+                        </label>
+                        <input
+                          id="cad-pix"
+                          name="chave_pix"
+                          type="text"
+                          value={cadastro.chave_pix}
+                          onChange={handleCadastroChange}
+                          placeholder="CPF, e-mail ou aleatória"
+                          className="ifrj-input"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <button type="submit" disabled={carregando} className="ifrj-btn-primary w-full">
+                  {carregando ? 'Criando conta...' : 'Concluir Cadastro'}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+
+        <p className="text-center text-[11px] text-[#4A5550]">
+          Coleta mínima de dados conforme LGPD (Lei nº 13.709/2018).
+        </p>
+      </div>
     </div>
   );
 }
