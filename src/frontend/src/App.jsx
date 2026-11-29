@@ -6,6 +6,7 @@ import AuthPage from './pages/AuthPage';
 import AreaCompradorPage from './pages/AreaCompradorPage';
 import PerfilVendedorPage from './pages/PerfilVendedorPage';
 import ProdutosVendedorPage from './pages/ProdutosVendedorPage';
+import VitrinePage from './pages/VitrinePage';
 
 export default function App() {
   const [usuario, setUsuario] = useState(null);
@@ -175,11 +176,14 @@ export default function App() {
           <Route
             path="/vitrine"
             element={
+              <div>
+              <VitrinePage />
               <AreaCompradorPage
                 usuario={usuario}
                 onAtualizarUsuario={(atualizado) => setUsuario(atualizado)}
                 onIrParaPainelVendedor={() => navigate('/vendedor/produtos')}
               />
+              </div>
             }
           />
 
