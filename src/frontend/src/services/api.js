@@ -22,3 +22,22 @@ export async function apiRequest(endpoint, options = {}) {
 
   return data;
 }
+
+export async function uploadProdutoFoto(arquivo) {
+  const token = localStorage.getItem('cantina_token');
+  const formData = new FormData();
+  formData.append('arquivo', arquivo);
+
+  const response = await fetch(`${API_BASE_URL}/produtos/upload-foto`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData,
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.detail || 'Erro ao enviar a imagem.');
+  }
+
+  return data.url_foto;
+}

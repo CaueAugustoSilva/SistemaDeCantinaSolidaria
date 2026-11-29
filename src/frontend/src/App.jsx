@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
-import { ShoppingBag, Store, LogOut } from 'lucide-react';
+import { Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
+import { ShoppingBag, Store, LogOut, Package, UserCog } from 'lucide-react';
 import { apiRequest } from './services/api';
 import AuthPage from './pages/AuthPage';
 import AreaCompradorPage from './pages/AreaCompradorPage';
 import PerfilVendedorPage from './pages/PerfilVendedorPage';
+import ProdutosVendedorPage from './pages/ProdutosVendedorPage';
 
 export default function App() {
   const [usuario, setUsuario] = useState(null);
   const [carregandoSessao, setCarregandoSessao] = useState(true);
-  const [abaAtiva, setAbaAtiva] = useState('vitrine'); // 'vitrine' | 'vendedor'
+  const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const token = localStorage.getItem('cantina_token');
@@ -20,7 +23,7 @@ export default function App() {
     async function restaurarSessao() {
       try {
         const dados = await apiRequest('/usuarios/me');
-        definirUsuarioERedirecionar(dados);
+        setUsuario(dados);
       } catch {
         localStorage.removeItem('cantina_token');
         setUsuario(null);
@@ -32,20 +35,19 @@ export default function App() {
     restaurarSessao();
   }, []);
 
-  function definirUsuarioERedirecionar(dadosUsuario) {
+  function handleAutenticado(dadosUsuario) {
     setUsuario(dadosUsuario);
-    // Critério 3: Redirecionamento automático conforme o papel do usuário logado
     if (dadosUsuario.papel === 'vendedor' || dadosUsuario.papel === 'ambos') {
-      setAbaAtiva('vendedor');
+      navigate('/vendedor/produtos', { replace: true });
     } else {
-      setAbaAtiva('vitrine');
+      navigate('/vitrine', { replace: true });
     }
   }
 
   function handleLogout() {
     localStorage.removeItem('cantina_token');
     setUsuario(null);
-    setAbaAtiva('vitrine');
+    navigate('/login', { replace: true });
   }
 
   if (carregandoSessao) {
@@ -58,13 +60,19 @@ export default function App() {
     );
   }
 
-  // Se não estiver autenticado, exibe Login / Cadastro
   if (!usuario) {
-    return <AuthPage onAutenticado={definirUsuarioERedirecionar} />;
+    return (
+      <Routes>
+        <Route path="/login" element={<AuthPage onAutenticado={handleAutenticado} />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
   }
 
   const podeComprar = usuario.papel === 'comprador' || usuario.papel === 'ambos';
   const podeVender = usuario.papel === 'vendedor' || usuario.papel === 'ambos';
+  const naAreaVendedor = location.pathname.startsWith('/vendedor');
+  const rotaInicial = podeVender ? '/vendedor/produtos' : '/vitrine';
 
   return (
     <div>
@@ -104,41 +112,121 @@ export default function App() {
         </button>
       </div>
 
-      {/* Conteúdo principal conforme aba ativa */}
-      {abaAtiva === 'vendedor' && podeVender ? (
-        <div className={podeComprar ? 'app-shell-with-nav' : ''}>
-          <PerfilVendedorPage
-            usuario={usuario}
-            onAtualizarUsuario={(atualizado) => setUsuario(atualizado)}
-          />
+      {/* Sub-navegação do Painel do Vendedor */}
+      {naAreaVendedor && podeVender && (
+        <div
+          style={{
+            maxWidth: 680,
+            margin: '0 auto',
+            display: 'flex',
+            borderBottom: '1px solid #E2E8F0',
+            background: '#FFFFFF',
+          }}
+        >
+          <Link
+            to="/vendedor/produtos"
+            style={{
+              flex: 1,
+              padding: '12px 16px',
+              textDecoration: 'none',
+              borderBottom:
+                location.pathname === '/vendedor/produtos'
+                  ? '3px solid #15803D'
+                  : '3px solid transparent',
+              color: location.pathname === '/vendedor/produtos' ? '#15803D' : '#475569',
+              fontWeight: location.pathname === '/vendedor/produtos' ? 700 : 500,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+            }}
+          >
+            <Package size={16} />
+            Meus Produtos
+          </Link>
+
+          <Link
+            to="/vendedor/perfil"
+            style={{
+              flex: 1,
+              padding: '12px 16px',
+              textDecoration: 'none',
+              borderBottom:
+                location.pathname === '/vendedor/perfil'
+                  ? '3px solid #15803D'
+                  : '3px solid transparent',
+              color: location.pathname === '/vendedor/perfil' ? '#15803D' : '#475569',
+              fontWeight: location.pathname === '/vendedor/perfil' ? 700 : 500,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+            }}
+          >
+            <UserCog size={16} />
+            Perfil da Loja
+          </Link>
         </div>
-      ) : (
-        <AreaCompradorPage
-          usuario={usuario}
-          onAtualizarUsuario={(atualizado) => setUsuario(atualizado)}
-          onIrParaPainelVendedor={() => setAbaAtiva('vendedor')}
-        />
       )}
 
-      {/* Critério 4: Menu de navegação adaptativo quando o usuário possui ambos os papéis */}
+      {/* Rotas da Aplicação */}
+      <div className={podeComprar && podeVender ? 'app-shell-with-nav' : ''}>
+        <Routes>
+          <Route
+            path="/vitrine"
+            element={
+              <AreaCompradorPage
+                usuario={usuario}
+                onAtualizarUsuario={(atualizado) => setUsuario(atualizado)}
+                onIrParaPainelVendedor={() => navigate('/vendedor/produtos')}
+              />
+            }
+          />
+
+          <Route
+            path="/vendedor/produtos"
+            element={
+              podeVender ? <ProdutosVendedorPage /> : <Navigate to="/vitrine" replace />
+            }
+          />
+
+          <Route
+            path="/vendedor/perfil"
+            element={
+              podeVender ? (
+                <PerfilVendedorPage
+                  usuario={usuario}
+                  onAtualizarUsuario={(atualizado) => setUsuario(atualizado)}
+                />
+              ) : (
+                <Navigate to="/vitrine" replace />
+              )
+            }
+          />
+
+          <Route path="*" element={<Navigate to={rotaInicial} replace />} />
+        </Routes>
+      </div>
+
+      {/* Menu inferior quando o usuário possui ambos os papéis */}
       {podeComprar && podeVender && (
         <nav className="bottom-nav" aria-label="Navegação principal">
-          <button
-            type="button"
-            className={`nav-item ${abaAtiva === 'vitrine' ? 'active' : ''}`}
-            onClick={() => setAbaAtiva('vitrine')}
+          <Link
+            to="/vitrine"
+            className={`nav-item ${!naAreaVendedor ? 'active' : ''}`}
+            style={{ textDecoration: 'none' }}
           >
             <ShoppingBag size={20} />
             <span>Vitrine / Meus Pedidos</span>
-          </button>
-          <button
-            type="button"
-            className={`nav-item ${abaAtiva === 'vendedor' ? 'active' : ''}`}
-            onClick={() => setAbaAtiva('vendedor')}
+          </Link>
+          <Link
+            to="/vendedor/produtos"
+            className={`nav-item ${naAreaVendedor ? 'active' : ''}`}
+            style={{ textDecoration: 'none' }}
           >
             <Store size={20} />
             <span>Painel do Vendedor</span>
-          </button>
+          </Link>
         </nav>
       )}
     </div>

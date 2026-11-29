@@ -1,6 +1,7 @@
+import uuid
 from datetime import date
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, File, UploadFile
 from app.database import supabase
 from app.models.produto_model import (
     OfertaDataItem,
@@ -155,6 +156,37 @@ def listar_produtos(
 
     return resultado
 
+@router.post("/upload-foto", status_code=status.HTTP_201_CREATED)
+async def upload_foto_produto(
+    arquivo: UploadFile = File(...),
+    vendedor: dict = Depends(exigir_vendedor)
+):
+    """Faz upload opcional da foto do produto para o Supabase Storage."""
+    tipos_permitidos = {"image/jpeg", "image/png", "image/webp", "image/jpg"}
+    if arquivo.content_type not in tipos_permitidos:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Formato inválido. Envie uma imagem JPG, PNG ou WEBP."
+        )
+
+    conteudo = await arquivo.read()
+    if len(conteudo) > 5 * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A imagem deve ter no máximo 5 MB."
+        )
+
+    extensao = arquivo.filename.split(".")[-1].lower() if "." in arquivo.filename else "jpg"
+    caminho_storage = f"{vendedor['id']}/{uuid.uuid4()}.{extensao}"
+
+    supabase.storage.from_("produtos-fotos").upload(
+        path=caminho_storage,
+        file=conteudo,
+        file_options={"content-type": arquivo.content_type}
+    )
+
+    url_publica = supabase.storage.from_("produtos-fotos").get_public_url(caminho_storage)
+    return {"url_foto": url_publica}
 
 @router.put("/{produto_id}", response_model=ProdutoResponse)
 def atualizar_produto(
