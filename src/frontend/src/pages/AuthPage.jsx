@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { LogIn, UserPlus, Store, ShoppingBag, Users, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { apiRequest } from '../services/api';
+import {
+  apiRequest,
+  salvarSessao
+} from '../services/api';
 
 const CADASTRO_INICIAL = {
   nome: '',
@@ -46,7 +49,7 @@ export default function AuthPage({ onAutenticado }) {
           senha: senhaLogin,
         }),
       });
-      localStorage.setItem('cantina_token', res.access_token);
+      salvarSessao(res);
       onAutenticado(res.usuario);
     } catch (err) {
       setErro(err.message || 'Não foi possível entrar. Verifique seus dados.');
@@ -81,7 +84,7 @@ export default function AuthPage({ onAutenticado }) {
           senha: cadastro.senha,
         }),
       });
-      localStorage.setItem('cantina_token', loginRes.access_token);
+      salvarSessao(loginRes);
       onAutenticado(loginRes.usuario);
     } catch (err) {
       setErro(err.message || 'Erro ao concluir o cadastro.');
@@ -119,11 +122,10 @@ export default function AuthPage({ onAutenticado }) {
                 setModo('login');
                 setErro('');
               }}
-              className={`py-3.5 text-sm font-bold inline-flex items-center justify-center gap-2 border-b-2 transition cursor-pointer ${
-                modo === 'login'
-                  ? 'bg-white border-[#1B6B38] text-[#1B6B38]'
-                  : 'border-transparent text-[#4A5550] hover:text-[#1A1D1B]'
-              }`}
+              className={`py-3.5 text-sm font-bold inline-flex items-center justify-center gap-2 border-b-2 transition cursor-pointer ${modo === 'login'
+                ? 'bg-white border-[#1B6B38] text-[#1B6B38]'
+                : 'border-transparent text-[#4A5550] hover:text-[#1A1D1B]'
+                }`}
             >
               <LogIn size={16} />
               Entrar
@@ -137,11 +139,10 @@ export default function AuthPage({ onAutenticado }) {
                 setModo('cadastro');
                 setErro('');
               }}
-              className={`py-3.5 text-sm font-bold inline-flex items-center justify-center gap-2 border-b-2 transition cursor-pointer ${
-                modo === 'cadastro'
-                  ? 'bg-white border-[#1B6B38] text-[#1B6B38]'
-                  : 'border-transparent text-[#4A5550] hover:text-[#1A1D1B]'
-              }`}
+              className={`py-3.5 text-sm font-bold inline-flex items-center justify-center gap-2 border-b-2 transition cursor-pointer ${modo === 'cadastro'
+                ? 'bg-white border-[#1B6B38] text-[#1B6B38]'
+                : 'border-transparent text-[#4A5550] hover:text-[#1A1D1B]'
+                }`}
             >
               <UserPlus size={16} />
               Criar Conta
@@ -322,11 +323,10 @@ export default function AuthPage({ onAutenticado }) {
                           key={item.id}
                           type="button"
                           onClick={() => setCadastro((prev) => ({ ...prev, papel: item.id }))}
-                          className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition cursor-pointer ${
-                            ativo
-                              ? 'border-[#1B6B38] bg-[#E8F5EC] text-[#1B6B38]'
-                              : 'border-[#D5DDD8] bg-white text-[#4A5550] hover:bg-[#F4F6F5]'
-                          }`}
+                          className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition cursor-pointer ${ativo
+                            ? 'border-[#1B6B38] bg-[#E8F5EC] text-[#1B6B38]'
+                            : 'border-[#D5DDD8] bg-white text-[#4A5550] hover:bg-[#F4F6F5]'
+                            }`}
                         >
                           <Icone size={16} />
                           <span>{item.label}</span>

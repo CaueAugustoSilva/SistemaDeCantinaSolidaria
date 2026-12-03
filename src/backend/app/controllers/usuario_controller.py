@@ -1,56 +1,112 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from app.database import supabase
+
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    status,
+)
+
+from pydantic import BaseModel
+
+from app.database import (
+    supabase,
+    criar_cliente_auth,
+)
+
 from app.models.usuario_model import (
     TokenResponse,
     UsuarioCreate,
     UsuarioLogin,
     UsuarioResponse,
 )
+
 from app.services.auth_service import obter_usuario_atual
 
-router = APIRouter(prefix="/usuarios", tags=["Usuários e Autenticação"])
+router = APIRouter(
+    prefix="/usuarios",
+    tags=["Usuários e Autenticação"]
+)
 
 
-@router.post("/cadastro", response_model=UsuarioResponse, status_code=status.HTTP_201_CREATED)
-def cadastrar_usuario(dados: UsuarioCreate):
-    """Realiza o cadastro mínimo institucional (RF01, RN12, RNF09)."""
-    existente = (
+class RenovarSessao(BaseModel):
+    refresh_token: str
+
+
+def consultar_perfil(usuario_id: str):
+    resposta = (
         supabase.table("usuarios")
-        .select("id")
-        .eq("email", dados.email.lower().strip())
+        .select("*")
+        .eq("id", usuario_id)
         .limit(1)
         .execute()
     )
+
+    if not resposta.data:
+        raise HTTPException(
+            status_code=404,
+            detail="Perfil do usuário não encontrado."
+        )
+
+    usuario = resposta.data[0]
+
+    if not usuario.get("ativo", True):
+        raise HTTPException(
+            status_code=403,
+            detail="Sua conta está suspensa."
+        )
+
+    return usuario
+
+
+@router.post(
+    "/cadastro",
+    response_model=UsuarioResponse,
+    status_code=201,
+)
+def cadastrar_usuario(dados: UsuarioCreate):
+
+    email = dados.email.lower().strip()
+
+    existente = (
+        supabase.table("usuarios")
+        .select("id")
+        .eq("email", email)
+        .limit(1)
+        .execute()
+    )
+
     if existente.data:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Este e-mail já está cadastrado na Cantina Solidária.",
+            status_code=409,
+            detail="Este e-mail já está cadastrado."
         )
+
+    cliente_auth = criar_cliente_auth()
 
     try:
-        auth_res = supabase.auth.sign_up(
-            {
-                "email": dados.email.lower().strip(),
-                "password": dados.senha,
-            }
-        )
+        resposta_auth = cliente_auth.auth.sign_up({
+            "email": email,
+            "password": dados.senha,
+        })
+
     except Exception as exc:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Não foi possível criar as credenciais de acesso: {exc}",
-        )
+            status_code=400,
+            detail="Não foi possível criar a conta."
+        ) from exc
 
-    if not auth_res or not auth_res.user:
+    if not resposta_auth or not resposta_auth.user:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Falha ao registrar usuário no serviço de autenticação.",
+            status_code=400,
+            detail="Falha ao registrar o usuário."
         )
 
-    user_id = auth_res.user.id
+    usuario_id = str(resposta_auth.user.id)
+
     novo_usuario = {
-        "id": user_id,
+        "id": usuario_id,
         "nome": dados.nome.strip(),
-        "email": dados.email.lower().strip(),
+        "email": email,
         "vinculo": dados.vinculo,
         "campus": dados.campus.strip(),
         "telefone": dados.telefone.strip(),
@@ -58,75 +114,122 @@ def cadastrar_usuario(dados: UsuarioCreate):
         "ativo": True,
     }
 
-    res = supabase.table("usuarios").insert(novo_usuario).execute()
-    if not res.data:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Erro ao salvar dados cadastrais do usuário.",
+    try:
+        resposta = (
+            supabase.table("usuarios")
+            .insert(novo_usuario)
+            .execute()
         )
 
-    if dados.papel in ("vendedor", "ambos"):
-        supabase.table("perfis_vendedor").insert(
-            {
-                "usuario_id": user_id,
-                "apresentacao": (dados.apresentacao or "").strip(),
-                "turnos_habituais": (dados.turnos_habituais or "").strip(),
-                "chave_pix": dados.chave_pix.strip() if dados.chave_pix else None,
-            }
-        ).execute()
+        if dados.papel in ("vendedor", "ambos"):
+            supabase.table("perfis_vendedor").insert({
+                "usuario_id": usuario_id,
+                "apresentacao":
+                    (dados.apresentacao or "").strip(),
+                "turnos_habituais":
+                    (dados.turnos_habituais or "").strip(),
+                "chave_pix":
+                    dados.chave_pix.strip()
+                    if dados.chave_pix else None,
+            }).execute()
 
-    return res.data[0]
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Erro ao concluir o cadastro do perfil."
+        ) from exc
+
+    return resposta.data[0]
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+)
 def login_usuario(dados: UsuarioLogin):
-    """Autentica o usuário e valida se a conta está ativa (RF01, RN12, RNF04)."""
+
+    cliente_auth = criar_cliente_auth()
+
     try:
-        auth_res = supabase.auth.sign_in_with_password(
-            {
+        resposta_auth = (
+            cliente_auth.auth.sign_in_with_password({
                 "email": dados.email.lower().strip(),
                 "password": dados.senha,
-            }
-        )
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="E-mail ou senha incorretos.",
+            })
         )
 
-    if not auth_res or not auth_res.user or not auth_res.session:
+    except Exception as exc:
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Não foi possível iniciar a sessão.",
+            status_code=401,
+            detail="E-mail ou senha incorretos."
+        ) from exc
+
+    if (
+        not resposta_auth
+        or not resposta_auth.user
+        or not resposta_auth.session
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Não foi possível iniciar a sessão."
         )
 
-    res = (
-        supabase.table("usuarios")
-        .select("*")
-        .eq("id", auth_res.user.id)
-        .limit(1)
-        .execute()
+    usuario = consultar_perfil(
+        str(resposta_auth.user.id)
     )
-    if not res.data:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Perfil de usuário não localizado na base.",
-        )
-
-    usuario = res.data[0]
-    if not usuario.get("ativo", True):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Sua conta está suspensa. Procure a administração da Cantina.",
-        )
 
     return TokenResponse(
-        access_token=auth_res.session.access_token,
+        access_token=resposta_auth.session.access_token,
+        refresh_token=resposta_auth.session.refresh_token,
         usuario=usuario,
     )
 
 
-@router.get("/me", response_model=UsuarioResponse)
-def obter_me(usuario: dict = Depends(obter_usuario_atual)):
-    """Retorna os dados do usuário autenticado."""
+@router.post(
+    "/renovar",
+    response_model=TokenResponse,
+)
+def renovar_sessao(dados: RenovarSessao):
+
+    cliente_auth = criar_cliente_auth()
+
+    try:
+        resposta = cliente_auth.auth.refresh_session(
+            dados.refresh_token
+        )
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=401,
+            detail="Sessão expirada. Entre novamente."
+        ) from exc
+
+    if (
+        not resposta
+        or not resposta.user
+        or not resposta.session
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Não foi possível renovar a sessão."
+        )
+
+    usuario = consultar_perfil(
+        str(resposta.user.id)
+    )
+
+    return TokenResponse(
+        access_token=resposta.session.access_token,
+        refresh_token=resposta.session.refresh_token,
+        usuario=usuario,
+    )
+
+
+@router.get(
+    "/me",
+    response_model=UsuarioResponse,
+)
+def obter_me(
+    usuario: dict = Depends(obter_usuario_atual)
+):
     return usuario
