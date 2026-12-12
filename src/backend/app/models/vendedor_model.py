@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Dict, Optional
 from pydantic import BaseModel, Field
 
 class PerfilVendedorUpdate(BaseModel):
@@ -12,3 +12,10 @@ class PerfilVendedorResponse(BaseModel):
     apresentacao: Optional[str] = None
     turnos_habituais: Optional[str] = None
     chave_pix: Optional[str] = None
+
+
+class ResumoVendedorResponse(BaseModel):
+    pedidos_por_status: Dict[str, int]
+    total_pedidos: int
+    vendas_concluidas: int
+    receita_recebida: float
