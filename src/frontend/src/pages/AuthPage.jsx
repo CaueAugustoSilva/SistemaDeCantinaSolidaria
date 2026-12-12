@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { LogIn, UserPlus, Store, ShoppingBag, Users, AlertCircle, CheckCircle2 } from 'lucide-react';
 import {
   apiRequest,
@@ -399,6 +400,12 @@ export default function AuthPage({ onAutenticado }) {
             )}
           </div>
         </div>
+
+        <p className="text-center text-xs">
+          <Link to="/regras" className="font-semibold text-[#1B6B38] underline">
+            Ver regras e orientações da Cantina
+          </Link>
+        </p>
 
         <p className="text-center text-[11px] text-[#4A5550]">
           Coleta mínima de dados conforme LGPD (Lei nº 13.709/2018).
