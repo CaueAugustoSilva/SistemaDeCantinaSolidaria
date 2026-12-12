@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
-import { ShoppingBag, Store, LogOut, Package, UserCog, ShieldCheck, LayoutDashboard } from 'lucide-react';
+import { ShoppingBag, Store, LogOut, Package, UserCog, ShieldCheck, LayoutDashboard, BookOpen } from 'lucide-react';
 import {
   apiRequest,
   obterToken,
@@ -14,6 +14,8 @@ import SacolaPage from './pages/SacolaPage';
 import ProdutosVendedorPage from './pages/ProdutosVendedorPage';
 import PedidosVendedorPage from './pages/PedidosVendedorPage';
 import ResumoVendedorPage from './pages/ResumoVendedorPage';
+import RegrasPage from './pages/RegrasPage';
+import AdminPage from './pages/AdminPage';
 import MeusPedidosPage from './pages/MeusPedidosPage';
 
 export default function App() {
@@ -82,7 +84,9 @@ export default function App() {
 
   function handleAutenticado(dadosUsuario) {
     setUsuario(dadosUsuario);
-    if (dadosUsuario.papel === 'vendedor' || dadosUsuario.papel === 'ambos') {
+    if (dadosUsuario.papel === 'admin') {
+      navigate('/admin', { replace: true });
+    } else if (dadosUsuario.papel === 'vendedor' || dadosUsuario.papel === 'ambos') {
       navigate('/vendedor/produtos', { replace: true });
     } else {
       navigate('/vitrine', { replace: true });
@@ -145,6 +149,7 @@ export default function App() {
     return (
       <Routes>
         <Route path="/login" element={<AuthPage onAutenticado={handleAutenticado} />} />
+        <Route path="/regras" element={<RegrasPage publico />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
@@ -152,9 +157,10 @@ export default function App() {
 
   const podeComprar = usuario.papel === 'comprador' || usuario.papel === 'ambos';
   const podeVender = usuario.papel === 'vendedor' || usuario.papel === 'ambos';
+  const podeAdministrar = usuario.papel === 'admin';
   const naAreaVendedor = location.pathname.startsWith('/vendedor');
   const naSacola = location.pathname === '/sacola';
-  const rotaInicial = podeVender ? '/vendedor/produtos' : '/vitrine';
+  const rotaInicial = podeAdministrar ? '/admin' : podeVender ? '/vendedor/produtos' : '/vitrine';
 
   return (
     <div className="min-h-screen bg-[#F4F6F5] text-[#1A1D1B] flex flex-col">
@@ -196,6 +202,30 @@ export default function App() {
                 </span>
               </Link>
             )}
+
+            {podeAdministrar && (
+              <Link
+                to="/admin"
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition ${location.pathname === '/admin'
+                  ? 'bg-white/25 text-white'
+                  : 'bg-white/10 hover:bg-white/20'
+                  }`}
+              >
+                <ShieldCheck size={16} />
+                <span className="hidden sm:inline">Administração</span>
+              </Link>
+            )}
+
+            <Link
+              to="/regras"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition ${location.pathname === '/regras'
+                ? 'bg-white/25 text-white'
+                : 'bg-white/10 hover:bg-white/20'
+                }`}
+            >
+              <BookOpen size={16} />
+              <span className="hidden sm:inline">Regras</span>
+            </Link>
 
             <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-medium capitalize">
               <ShieldCheck size={12} className="text-emerald-300" />
@@ -296,6 +326,17 @@ export default function App() {
             element={
               podeComprar
                 ? <MeusPedidosPage />
+                : <Navigate to="/vitrine" replace />
+            }
+          />
+
+          <Route path="/regras" element={<RegrasPage />} />
+
+          <Route
+            path="/admin"
+            element={
+              podeAdministrar
+                ? <AdminPage />
                 : <Navigate to="/vitrine" replace />
             }
           />

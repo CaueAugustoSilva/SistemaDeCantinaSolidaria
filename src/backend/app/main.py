@@ -1,6 +1,15 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.controllers import usuario_controller, vendedor_controller, produto_controller, vitrine_controller, pedido_controller
+from app.controllers import (
+    usuario_controller,
+    vendedor_controller,
+    produto_controller,
+    vitrine_controller,
+    pedido_controller,
+    pagamento_controller,
+    admin_controller,
+    regras_controller,
+)
 
 app = FastAPI(
     title="API Cantina Solidária IFRJ",
@@ -23,6 +32,8 @@ app.include_router(produto_controller.router)
 app.include_router(vitrine_controller.router)
 app.include_router(pedido_controller.router)
 app.include_router(pagamento_controller.router)
+app.include_router(admin_controller.router)
+app.include_router(regras_controller.router)
 
 @app.get("/")
 def health_check():
