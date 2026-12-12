@@ -22,6 +22,7 @@ app.include_router(vendedor_controller.router)
 app.include_router(produto_controller.router)
 app.include_router(vitrine_controller.router)
 app.include_router(pedido_controller.router)
+app.include_router(pagamento_controller.router)
 
 @app.get("/")
 def health_check():
