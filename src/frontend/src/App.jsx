@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
-import { ShoppingBag, Store, LogOut, Package, UserCog, ShieldCheck } from 'lucide-react';
+import { ShoppingBag, Store, LogOut, Package, UserCog, ShieldCheck, LayoutDashboard } from 'lucide-react';
 import {
   apiRequest,
   obterToken,
@@ -13,6 +13,7 @@ import PerfilVendedorPage from './pages/PerfilVendedorPage';
 import SacolaPage from './pages/SacolaPage';
 import ProdutosVendedorPage from './pages/ProdutosVendedorPage';
 import PedidosVendedorPage from './pages/PedidosVendedorPage';
+import ResumoVendedorPage from './pages/ResumoVendedorPage';
 import MeusPedidosPage from './pages/MeusPedidosPage';
 
 export default function App() {
@@ -221,6 +222,17 @@ export default function App() {
           >
             <div className="max-w-3xl mx-auto px-4 flex">
               <Link
+                to="/vendedor/resumo"
+                className={`flex-1 py-3 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 border-b-2 transition ${location.pathname === '/vendedor/resumo'
+                  ? 'border-[#1B6B38] text-[#1B6B38]'
+                  : 'border-transparent text-[#4A5550] hover:text-[#1A1D1B]'
+                  }`}
+              >
+                <LayoutDashboard size={16} />
+                Resumo
+              </Link>
+
+              <Link
                 to="/vendedor/produtos"
                 className={`flex-1 py-3 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 border-b-2 transition ${location.pathname === '/vendedor/produtos'
                   ? 'border-[#1B6B38] text-[#1B6B38]'
@@ -284,6 +296,15 @@ export default function App() {
             element={
               podeComprar
                 ? <MeusPedidosPage />
+                : <Navigate to="/vitrine" replace />
+            }
+          />
+
+          <Route
+            path="/vendedor/resumo"
+            element={
+              podeVender
+                ? <ResumoVendedorPage />
                 : <Navigate to="/vitrine" replace />
             }
           />
