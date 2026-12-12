@@ -1,4 +1,3 @@
-
 from typing import Optional
 from uuid import UUID
 
@@ -77,6 +76,59 @@ def buscar_itens(pedidos):
         pedido["itens"] = agrupados.get(
             pedido["id"], []
         )
+
+    return pedidos
+
+
+def anexar_pagamentos_e_vendas(pedidos):
+    """Anexa pagamentos lançados e a venda consolidada (M5)."""
+
+    if not pedidos:
+        return []
+
+    ids = [p["id"] for p in pedidos]
+
+    pagamentos = (
+        supabase.table("pagamentos")
+        .select(
+            "id,pedido_id,valor_pago,data_pagamento,"
+            "meio_pagamento,status_pagamento"
+        )
+        .in_("pedido_id", ids)
+        .order("data_pagamento")
+        .execute()
+    )
+
+    vendas = (
+        supabase.table("vendas")
+        .select(
+            "id,pedido_id,data_consolidacao,"
+            "valor_final_recebido,saldo_restante,status_venda"
+        )
+        .in_("pedido_id", ids)
+        .execute()
+    )
+
+    pagamentos_por_pedido = {}
+
+    for pagamento in (pagamentos.data or []):
+        pagamentos_por_pedido.setdefault(
+            pagamento["pedido_id"], []
+        ).append(pagamento)
+
+    vendas_por_pedido = {
+        v["pedido_id"]: v
+        for v in (vendas.data or [])
+    }
+
+    for pedido in pedidos:
+        lista = pagamentos_por_pedido.get(pedido["id"], [])
+
+        pedido["pagamentos"] = lista
+        pedido["total_pago"] = sum(
+            float(p["valor_pago"]) for p in lista
+        )
+        pedido["venda"] = vendas_por_pedido.get(pedido["id"])
 
     return pedidos
 
@@ -218,7 +270,9 @@ def listar_pedidos_recebidos(
         }
 
     return {
-        "pedidos": buscar_itens(pedidos)
+        "pedidos": anexar_pagamentos_e_vendas(
+            buscar_itens(pedidos)
+        )
     }
 
 

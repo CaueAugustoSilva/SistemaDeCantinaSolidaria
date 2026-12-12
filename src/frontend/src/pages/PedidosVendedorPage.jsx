@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from 'react';
 import {
     ClipboardList,
@@ -14,6 +13,7 @@ import {
 } from 'lucide-react';
 
 import { apiRequest } from '../services/api';
+import PagamentoPedido from '../components/PagamentoPedido';
 
 const moeda = (valor) =>
     Number(valor).toLocaleString('pt-BR', {
@@ -338,6 +338,18 @@ export default function PedidosVendedorPage() {
                                 {moeda(pedido.valor_total)}
                             </span>
                         </div>
+
+                        {[
+                            'Aceito',
+                            'Em Preparo',
+                            'Pronto para Retirada',
+                            'Entregue'
+                        ].includes(pedido.status) && (
+                            <PagamentoPedido
+                                pedido={pedido}
+                                onAtualizado={carregarPedidos}
+                            />
+                        )}
 
                         {proximo && (
                             <button
