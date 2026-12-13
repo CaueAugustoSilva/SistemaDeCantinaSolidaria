@@ -75,6 +75,7 @@ export default function AdminUsuarios() {
         evento.preventDefault();
         setCarregando(true);
         setTermo(busca.trim());
+        setVersao((v) => v + 1);
     }
 
     function mudarSituacao(valor) {
