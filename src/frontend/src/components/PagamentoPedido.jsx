@@ -62,17 +62,14 @@ export default function PagamentoPedido({
         setErro('');
         setSucesso('');
 
-        const valor = Number(form.valor);
+        const pendente = form.status === 'Pendente';
+        const valor = pendente ? 0 : Number(form.valor);
 
-        if (form.valor === '' || Number.isNaN(valor) || valor < 0) {
-            setErro('Informe um valor pago válido.');
-            return;
-        }
-
-        if (form.status !== 'Pendente' && valor <= 0) {
-            setErro(
-                'Informe um valor pago maior que zero.'
-            );
+        if (
+            !pendente &&
+            (form.valor === '' || Number.isNaN(valor) || valor <= 0)
+        ) {
+            setErro('Informe um valor pago maior que zero.');
             return;
         }
 
@@ -212,11 +209,19 @@ export default function PagamentoPedido({
                             step="0.01"
                             className="ifrj-input"
                             value={form.valor}
+                            disabled={form.status === 'Pendente'}
                             onChange={(e) =>
                                 alterarCampo('valor', e.target.value)
                             }
                             placeholder="0,00"
                         />
+
+                        {form.status === 'Pendente' && (
+                            <p className="text-xs text-[#4A5550] mt-1">
+                                Pagamento pendente é registrado sem
+                                valor recebido.
+                            </p>
+                        )}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -256,9 +261,17 @@ export default function PagamentoPedido({
                                 id={`status-${pedido.id}`}
                                 className="ifrj-input"
                                 value={form.status}
-                                onChange={(e) =>
-                                    alterarCampo('status', e.target.value)
-                                }
+                                onChange={(e) => {
+                                    const status = e.target.value;
+
+                                    setForm((atual) => ({
+                                        ...atual,
+                                        status,
+                                        valor: status === 'Pendente'
+                                            ? ''
+                                            : atual.valor
+                                    }));
+                                }}
                             >
                                 {STATUS_PAGAMENTO.map((status) => (
                                     <option key={status} value={status}>
