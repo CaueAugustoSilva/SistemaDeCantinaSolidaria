@@ -127,6 +127,7 @@ def anexar_pagamentos_e_vendas(pedidos):
         pedido["pagamentos"] = lista
         pedido["total_pago"] = sum(
             float(p["valor_pago"]) for p in lista
+            if p.get("status_pagamento") != "Pendente"
         )
         pedido["venda"] = vendas_por_pedido.get(pedido["id"])
 
