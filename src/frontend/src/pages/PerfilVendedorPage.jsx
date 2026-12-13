@@ -64,7 +64,7 @@ export default function PerfilVendedorPage({ usuario, onAtualizarUsuario }) {
           Perfil Comercial do Vendedor
         </h1>
         <p className="text-xs sm:text-sm text-[#4A5550] mt-1">
-          Configure sua apresentação, os turnos em que costuma estar no campus e sua chave Pix opcional (RF14).
+          Configure sua apresentação, os turnos em que costuma estar no campus e sua chave Pix opcional.
         </p>
       </div>
 
@@ -120,7 +120,7 @@ export default function PerfilVendedorPage({ usuario, onAtualizarUsuario }) {
 
           <div>
             <label htmlFor="perf-pix" className="ifrj-label">
-              Chave Pix para pagamento direto (opcional — RN07)
+              Chave Pix para pagamento direto (opcional)
             </label>
             <input
               id="perf-pix"

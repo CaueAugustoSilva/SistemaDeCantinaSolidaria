@@ -298,7 +298,7 @@ export default function VitrinePage({ usuarioAtual, onSelecionarProduto }) {
                       {!esgotado &&
                         (proprioProduto ? (
                           <span className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-[#F4F6F5] text-[#4A5550]">
-                            Seu produto (RN12)
+                            Seu produto
                           </span>
                         ) : (
                           <button
