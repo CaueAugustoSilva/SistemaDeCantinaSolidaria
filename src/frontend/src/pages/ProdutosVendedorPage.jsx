@@ -412,7 +412,7 @@ export default function ProdutosVendedorPage() {
               onChange={handleChange}
               className="w-4 h-4 rounded accent-[#1B6B38]"
             />
-            Aceita encomenda para datas futuras (RN10)
+            Aceita encomenda para datas futuras
           </label>
         </div>
 

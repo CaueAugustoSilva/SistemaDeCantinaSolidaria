@@ -51,7 +51,7 @@ export default function AreaCompradorPage({ usuario, onAtualizarUsuario, onIrPar
             Quer vender seus alimentos ou bebidas no IFRJ?
           </h2>
           <p className="text-xs text-[#4A5550]">
-            Ative seu perfil de vendedor a qualquer momento sem perder sua conta de comprador (RF14).
+            Ative seu perfil de vendedor a qualquer momento sem perder sua conta de comprador.
           </p>
         </div>
 
