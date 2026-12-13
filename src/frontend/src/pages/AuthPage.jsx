@@ -5,6 +5,7 @@ import {
   apiRequest,
   salvarSessao
 } from '../services/api';
+import logoIfrjNiteroi from '../assets/logo-ifrj-niteroi.png';
 
 const CADASTRO_INICIAL = {
   nome: '',
@@ -98,17 +99,20 @@ export default function AuthPage({ onAutenticado }) {
     <div className="min-h-screen bg-[#F4F6F5] flex flex-col justify-center px-4 py-8">
       <div className="w-full max-w-md mx-auto space-y-5">
         {/* Identidade Institucional */}
-        <div className="text-center space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E8F5EC] border border-[#1B6B38]/20 text-[#1B6B38] text-xs font-bold">
-            <span className="w-2 h-2 rounded-full bg-[#C8102E]" />
-            Instituto Federal do Rio de Janeiro
+        <div className="text-center space-y-3">
+          <img
+            src={logoIfrjNiteroi}
+            alt="Instituto Federal do Rio de Janeiro – Campus Niterói"
+            className="h-40 w-auto mx-auto"
+          />
+          <div className="space-y-1">
+            <h1 className="text-2xl font-extrabold text-[#0F3D20] tracking-tight">
+              Cantina Solidária
+            </h1>
+            <p className="text-xs sm:text-sm text-[#4A5550]">
+              Vitrine digital e encomendas da comunidade acadêmica
+            </p>
           </div>
-          <h1 className="text-2xl font-extrabold text-[#0F3D20] tracking-tight">
-            Cantina Solidária IFRJ
-          </h1>
-          <p className="text-xs sm:text-sm text-[#4A5550]">
-            Vitrine digital e encomendas da comunidade acadêmica • Campus Niterói
-          </p>
         </div>
 
         {/* Cartão Principal */}
