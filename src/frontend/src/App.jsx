@@ -17,6 +17,7 @@ import ResumoVendedorPage from './pages/ResumoVendedorPage';
 import RegrasPage from './pages/RegrasPage';
 import AdminPage from './pages/AdminPage';
 import MeusPedidosPage from './pages/MeusPedidosPage';
+import logoIfrj from './assets/logo-ifrj.png';
 
 export default function App() {
   const [usuario, setUsuario] = useState(null);
@@ -135,9 +136,11 @@ export default function App() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F4F6F5] p-4">
         <div className="ifrj-card p-6 text-center max-w-sm w-full space-y-2">
-          <div className="w-10 h-10 rounded-xl bg-[#1B6B38] text-white font-bold flex items-center justify-center mx-auto">
-            IF
-          </div>
+            <img
+            src={logoIfrj}
+            alt="Instituto Federal do Rio de Janeiro"
+            className="h-12 w-auto mx-auto"
+          />
           <p className="text-sm font-semibold text-[#1A1D1B]">Cantina Solidária IFRJ</p>
           <p className="text-xs text-[#4A5550]">Carregando ambiente acadêmico...</p>
         </div>
@@ -168,9 +171,11 @@ export default function App() {
       <header className="sticky top-0 z-30 bg-[#0F3D20] text-white shadow-sm">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#1B6B38] border border-white/15 flex items-center justify-center shrink-0 font-extrabold text-sm tracking-tight">
-              IFRJ
-            </div>
+            <img
+              src={logoIfrj}
+              alt="Instituto Federal do Rio de Janeiro"
+              className="h-9 w-auto shrink-0"
+            />
             <div className="min-w-0">
               <p className="text-sm font-bold leading-tight truncate">
                 Cantina Solidária
