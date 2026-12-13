@@ -128,13 +128,20 @@ def consultar_vitrine(
     perfis_map = {}
     for pf in perfis:
         uid = pf.get("usuario_id", "")
+        # Vendedor suspenso não aparece na vitrine; criar_pedidos_m3
+        # já recusa pedidos para os produtos dele (HU18).
+        if uid not in usuarios_map:
+            continue
         perfis_map[pf["id"]] = {
             "usuario_id": uid,
-            "nome": usuarios_map.get(uid, "Vendedor do Campus"),
+            "nome": usuarios_map[uid],
             "turnos": pf.get("turnos_habituais") or "",
         }
 
-    categorias_disponiveis = sorted({p["categoria"] for p in produtos_ativos if p.get("categoria")})
+    categorias_disponiveis = sorted({
+        p["categoria"] for p in produtos_ativos
+        if p.get("categoria") and p["vendedor_id"] in perfis_map
+    })
     vendedores_disponiveis = sorted(
         [
             VendedorFiltroItem(id=vid, nome=perfis_map.get(vid, {}).get("nome", "Vendedor do Campus"))
