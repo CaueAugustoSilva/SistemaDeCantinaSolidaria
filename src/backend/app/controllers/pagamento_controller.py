@@ -60,6 +60,13 @@ def registrar_pagamento(
                    f"{pedido['status'].lower()}."
         )
 
+    if dados.status_pagamento == "Pendente" and dados.valor_pago > 0:
+        raise HTTPException(
+            status_code=422,
+            detail="Pagamento pendente não tem valor recebido. "
+                   "Use Parcial ou Total para registrar um valor."
+        )
+
     if dados.status_pagamento != "Pendente" and dados.valor_pago <= 0:
         raise HTTPException(
             status_code=422,
@@ -126,13 +133,17 @@ def consolidar_venda(
 
     pagamentos = (
         supabase.table("pagamentos")
-        .select("valor_pago")
+        .select("valor_pago,status_pagamento")
         .eq("pedido_id", str(pedido_id))
         .execute()
     )
 
     valor_recebido = sum(
-        (Decimal(str(p["valor_pago"])) for p in (pagamentos.data or [])),
+        (
+            Decimal(str(p["valor_pago"]))
+            for p in (pagamentos.data or [])
+            if p.get("status_pagamento") != "Pendente"
+        ),
         Decimal("0")
     )
 
