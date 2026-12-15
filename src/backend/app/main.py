@@ -9,6 +9,7 @@ from app.controllers import (
     pagamento_controller,
     admin_controller,
     regras_controller,
+    interacao_controller,
 )
 
 app = FastAPI(
@@ -16,16 +17,13 @@ app = FastAPI(
     description="API REST para gestão de vitrine, encomendas e vendas da Cantina Solidária.",
     version="0.1.0"
 )
-
-# Libera requisições do Front-end React
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Em produção, restringir para a URL do front-end
+    allow_origins=["*"],  # Em produção, restringir para a origem do frontend.
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 app.include_router(usuario_controller.router)
 app.include_router(vendedor_controller.router)
 app.include_router(produto_controller.router)
@@ -34,6 +32,7 @@ app.include_router(pedido_controller.router)
 app.include_router(pagamento_controller.router)
 app.include_router(admin_controller.router)
 app.include_router(regras_controller.router)
+app.include_router(interacao_controller.router)
 
 @app.get("/")
 def health_check():

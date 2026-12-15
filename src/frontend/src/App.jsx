@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import {
   Routes,
@@ -37,6 +36,7 @@ import ResumoVendedorPage from './pages/ResumoVendedorPage';
 import RegrasPage from './pages/RegrasPage';
 import AdminPage from './pages/AdminPage';
 import MeusPedidosPage from './pages/MeusPedidosPage';
+import NotificacaoPedidosVendedor from './components/NotificacaoPedidosVendedor';
 
 import logoIfrj from './assets/logo-ifrj.png';
 
@@ -125,6 +125,9 @@ export default function App() {
   });
 
   const [mensagemSacola, setMensagemSacola] = useState('');
+
+  // Contador de pedidos pendentes na navegação do vendedor.
+  const [pendentesVendedor, setPendentesVendedor] = useState(0);
 
   // Evita atualização síncrona de estado no useEffect
   // quando não existe nenhuma sessão salva.
@@ -814,6 +817,16 @@ export default function App() {
                 <ShoppingBag size={16} />
                 Pedidos
 
+                {pendentesVendedor > 0 && (
+                  <span
+                    className="inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-[#C8102E] px-1 text-[10px] font-extrabold text-white"
+                    title={`${pendentesVendedor} pedido(s) pendente(s)`}
+                    aria-label={`${pendentesVendedor} pedido(s) pendente(s)`}
+                  >
+                    {pendentesVendedor > 99 ? '99+' : pendentesVendedor}
+                  </span>
+                )}
+
               </Link>
 
               <Link
@@ -835,6 +848,16 @@ export default function App() {
         )}
 
       </header>
+
+      {/* NOTIFICAÇÃO DE NOVOS PEDIDOS - APENAS PARA VENDEDORES */}
+
+      {podeVender && (
+        <NotificacaoPedidosVendedor
+          key={usuario.id}
+          usuarioId={usuario.id}
+          onPendentesChange={setPendentesVendedor}
+        />
+      )}
 
       {/* CONTEÚDO PRINCIPAL */}
 
