@@ -1,10 +1,28 @@
+
 from typing import Dict, Optional
+
 from pydantic import BaseModel, Field
 
+
 class PerfilVendedorUpdate(BaseModel):
-    apresentacao: Optional[str] = Field(None, max_length=500, description="Descrição breve do vendedor e seus produtos")
-    turnos_habituais: Optional[str] = Field(None, max_length=100, description="Ex: Manhã e Tarde")
-    chave_pix: Optional[str] = Field(None, max_length=150, description="Chave Pix opcional para recebimento")
+    apresentacao: Optional[str] = Field(
+        None,
+        max_length=1000,
+        description="Descrição da produção do vendedor"
+    )
+
+    turnos_habituais: Optional[str] = Field(
+        None,
+        max_length=120,
+        description="Turnos habituais no campus"
+    )
+
+    chave_pix: Optional[str] = Field(
+        None,
+        max_length=140,
+        description="Chave Pix opcional"
+    )
+
 
 class PerfilVendedorResponse(BaseModel):
     id: str
@@ -12,6 +30,9 @@ class PerfilVendedorResponse(BaseModel):
     apresentacao: Optional[str] = None
     turnos_habituais: Optional[str] = None
     chave_pix: Optional[str] = None
+
+    # Novo campo: foto salva no Supabase Storage.
+    url_foto: Optional[str] = None
 
 
 class ResumoVendedorResponse(BaseModel):
