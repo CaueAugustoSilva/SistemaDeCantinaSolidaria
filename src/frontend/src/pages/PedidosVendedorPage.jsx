@@ -1,3 +1,4 @@
+import { numeroPedido } from '../components/NumeroPedido';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ClipboardList, RefreshCw, User, Phone, CalendarDays,
@@ -124,7 +125,7 @@ export default function PedidosVendedorPage() {
           <article key={pedido.id} className="ifrj-card p-5 space-y-4">
             <div className="flex flex-wrap justify-between gap-2">
               <div>
-                <h2 className="font-bold text-[#0F3D20]">Pedido #{pedido.id.slice(0,8)}</h2>
+                <h2 className="font-bold text-[#0F3D20]">Pedido #{numeroPedido(pedido)}</h2>
                 <p className="text-xs text-[#4A5550]">Recebido em {new Date(pedido.data_solicitacao).toLocaleString('pt-BR')}</p>
               </div>
               <span className={`rounded-full px-3 py-1 text-xs font-bold self-start ${cores[pedido.status] || 'bg-gray-100'}`}>{pedido.status}</span>

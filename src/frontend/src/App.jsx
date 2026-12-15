@@ -36,6 +36,7 @@ import ResumoVendedorPage from './pages/ResumoVendedorPage';
 import RegrasPage from './pages/RegrasPage';
 import AdminPage from './pages/AdminPage';
 import MeusPedidosPage from './pages/MeusPedidosPage';
+import PerfilCompradorPage from './pages/PerfilCompradorPage';
 import NotificacaoPedidosVendedor from './components/NotificacaoPedidosVendedor';
 
 import logoIfrj from './assets/logo-ifrj.png';
@@ -694,6 +695,22 @@ export default function App() {
               </Link>
             )}
 
+            {/* MEU PERFIL - COMPRADOR */}
+            {podeComprar && (
+              <Link
+                to="/meu-perfil"
+                title="Meu perfil"
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition ${
+                  location.pathname === '/meu-perfil'
+                    ? 'bg-white/25 text-white'
+                    : 'bg-white/10 hover:bg-white/20'
+                }`}
+              >
+                <UserCog size={16} />
+                <span className="hidden sm:inline">Meu perfil</span>
+              </Link>
+            )}
+
             {/* ADMINISTRAÇÃO */}
 
             {podeAdministrar && (
@@ -715,7 +732,7 @@ export default function App() {
               </Link>
             )}
 
-            {/* REGRAS */}
+          {/* REGRAS */}
 
             <Link
               to="/regras"
@@ -950,6 +967,19 @@ export default function App() {
               podeComprar
                 ? <MeusPedidosPage />
                 : <Navigate to="/vitrine" replace />
+            }
+          />
+
+          {/* PERFIL DO COMPRADOR */}
+          <Route
+            path="/meu-perfil"
+            element={
+              podeComprar
+                ? <PerfilCompradorPage
+                    usuario={usuario}
+                    onAtualizarUsuario={setUsuario}
+                  />
+                : <Navigate to={rotaInicial} replace />
             }
           />
 

@@ -1,3 +1,4 @@
+import { numeroPedido } from '../components/NumeroPedido';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ShoppingBag, RefreshCw, CalendarDays, Clock3,
@@ -33,7 +34,7 @@ function CartaoPedido({ pedido }) {
     <article className="ifrj-card p-5 space-y-4">
       <div className="flex flex-wrap justify-between gap-2">
         <div>
-          <h3 className="font-extrabold text-[#0F3D20]">Pedido #{pedido.id.slice(0,8)}</h3>
+          <h3 className="font-extrabold text-[#0F3D20]">Pedido #{numeroPedido(pedido)}</h3>
           <p className="text-xs text-[#4A5550] mt-1">Vendedor: {pedido.vendedor_nome}</p>
         </div>
         <span className={`rounded-full px-3 py-1 text-xs font-bold self-start ${cores[pedido.status] || 'bg-gray-100'}`}>

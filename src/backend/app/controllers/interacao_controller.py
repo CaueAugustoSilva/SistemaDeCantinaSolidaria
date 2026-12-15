@@ -20,7 +20,7 @@ class AvaliacaoEntrada(BaseModel):
 
 def obter_pedido_autorizado(pedido_id: UUID, usuario: dict):
     """Retorna pedido apenas para o comprador ou vendedor envolvido."""
-    resultado = (supabase.table("pedidos").select("id,comprador_id,vendedor_id,status")
+    resultado = (supabase.table("pedidos").select("id,numero_pedido,comprador_id,vendedor_id,status")
                  .eq("id", str(pedido_id)).limit(1).execute())
     if not resultado.data:
         raise HTTPException(404, "Pedido não encontrado.")
@@ -45,12 +45,32 @@ def consultar_interacoes(pedido_id: UUID, usuario: dict = Depends(obter_usuario_
     avaliacoes = (supabase.table("avaliacoes_pedido")
                   .select("id,autor_id,destinatario_id,estrelas,comentario,criado_em,atualizado_em")
                   .eq("pedido_id", str(pedido_id)).execute())
+    ids_participantes = [pedido["comprador_id"], pedido["vendedor_usuario_id"]]
+    participantes = (
+        supabase.table("usuarios")
+        .select("id,nome")
+        .in_("id", ids_participantes)
+        .execute()
+    )
+    nomes = {p["id"]: p["nome"] for p in (participantes.data or [])}
+    outro_id = (
+        pedido["vendedor_usuario_id"]
+        if str(usuario["id"]) == pedido["comprador_id"]
+        else pedido["comprador_id"]
+    )
+    mensagens_nomeadas = [
+        {**m, "remetente_nome": nomes.get(m["remetente_id"], "Participante")}
+        for m in (mensagens.data or [])
+    ]
     return {
-        "pedido_id": str(pedido_id), "status": pedido["status"],
+        "pedido_id": str(pedido_id),
+        "numero_pedido": pedido.get("numero_pedido"),
+        "outro_participante_nome": nomes.get(outro_id, "Participante"),
+        "status": pedido["status"],
         "chat_aberto": pedido["status"] in ATIVOS,
         "pode_avaliar": pedido["status"] == "Entregue",
         "usuario_atual_id": str(usuario["id"]),
-        "mensagens": mensagens.data or [],
+        "mensagens": mensagens_nomeadas,
         "avaliacoes": avaliacoes.data or [],
     }
 

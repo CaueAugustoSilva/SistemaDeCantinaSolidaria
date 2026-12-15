@@ -1,5 +1,7 @@
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
 from app.controllers import (
     usuario_controller,
     vendedor_controller,
@@ -10,6 +12,7 @@ from app.controllers import (
     admin_controller,
     regras_controller,
     interacao_controller,
+    perfil_comprador_controller,
 )
 
 app = FastAPI(
@@ -17,6 +20,11 @@ app = FastAPI(
     description="API REST para gestão de vitrine, encomendas e vendas da Cantina Solidária.",
     version="0.1.0"
 )
+
+# =====================================================
+# CONFIGURAÇÃO DO CORS
+# =====================================================
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],  # Em produção, restringir para a origem do frontend.
@@ -24,6 +32,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# =====================================================
+# REGISTRO DOS CONTROLLERS
+# =====================================================
+
 app.include_router(usuario_controller.router)
 app.include_router(vendedor_controller.router)
 app.include_router(produto_controller.router)
@@ -34,6 +47,16 @@ app.include_router(admin_controller.router)
 app.include_router(regras_controller.router)
 app.include_router(interacao_controller.router)
 
+# Novo controller - Perfil do comprador
+app.include_router(perfil_comprador_controller.router)
+
+# =====================================================
+# VERIFICAÇÃO DA API
+# =====================================================
+
 @app.get("/")
 def health_check():
-    return {"status": "online", "projeto": "Cantina Solidária IFRJ"}
+    return {
+        "status": "online",
+        "projeto": "Cantina Solidária IFRJ"
+    }

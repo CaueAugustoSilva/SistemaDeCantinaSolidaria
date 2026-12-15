@@ -1,3 +1,4 @@
+import { numeroPedido } from './NumeroPedido';
 import { useEffect, useState } from 'react';
 import { MessageCircle, Send, Star, X, CheckCircle2, LockKeyhole } from 'lucide-react';
 import { apiRequest } from '../services/api';
@@ -131,9 +132,9 @@ export default function PedidoInteracao({ pedido }) {
             className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
             <header className="p-4 bg-[#0F3D20] text-white flex items-center justify-between gap-3">
               <div>
-                <h2 className="font-extrabold text-base">Pedido #{pedido.id.slice(0, 8)}</h2>
+                <h2 className="font-extrabold text-base">Pedido #{numeroPedido(dados || pedido)}</h2>
                 <p className="text-xs text-emerald-100 mt-1">
-                  {chatAberto ? 'Conversa disponível para os participantes' : 'Conversa encerrada (somente leitura)'}
+                  {chatAberto ? `Conversa com ${dados?.outro_participante_nome || 'o participante'}` : `Conversa com ${dados?.outro_participante_nome || 'o participante'} encerrada (somente leitura)`}
                 </p>
               </div>
               <button type="button" aria-label="Fechar conversa" onClick={() => setAberto(false)}
@@ -162,7 +163,7 @@ export default function PedidoInteracao({ pedido }) {
                       return (
                         <div key={msg.id} className={`flex ${minha ? 'justify-end' : 'justify-start'}`}>
                           <div className={`max-w-[85%] rounded-xl px-3 py-2 ${minha ? 'bg-[#1B6B38] text-white' : 'bg-white border border-[#D5DDD8]'}`}>
-                            <p className="text-[10px] font-bold opacity-75">{minha ? 'Você' : 'Outro participante'}</p>
+                            <p className="text-[10px] font-bold opacity-75">{msg.remetente_nome || (minha ? 'Você' : dados.outro_participante_nome || 'Participante')}</p>
                             <p className="text-sm break-words whitespace-pre-wrap">{msg.texto}</p>
                             <p className="text-[10px] opacity-75 mt-1 text-right">{dataHora(msg.criado_em)}</p>
                           </div>
@@ -176,7 +177,7 @@ export default function PedidoInteracao({ pedido }) {
                       <label htmlFor={`mensagem-${pedido.id}`} className="ifrj-label">Enviar mensagem</label>
                       <div className="flex gap-2">
                         <input id={`mensagem-${pedido.id}`} className="ifrj-input flex-1 min-w-0" maxLength={1000}
-                          value={texto} onChange={e => setTexto(e.target.value)} placeholder="Escreva para o outro participante..."/>
+                          value={texto} onChange={e => setTexto(e.target.value)} placeholder={`Escreva para ${dados?.outro_participante_nome || 'o participante'}...`}/>
                         <button type="submit" disabled={!texto.trim() || enviando} aria-label="Enviar mensagem"
                           className="ifrj-btn-primary disabled:opacity-50"><Send size={17}/></button>
                       </div>
