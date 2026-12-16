@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 
 import { apiRequest } from '../services/api';
+import CampoMoeda from './CampoMoeda';
 
 const moeda = (valor) =>
     Number(valor).toLocaleString('pt-BR', {
@@ -25,7 +26,7 @@ const MEIOS_PAGAMENTO = [
 const STATUS_PAGAMENTO = ['Pendente', 'Parcial', 'Total'];
 
 const FORM_INICIAL = {
-    valor: '',
+    valor: '0,00',
     meio: MEIOS_PAGAMENTO[0],
     status: 'Total'
 };
@@ -63,11 +64,11 @@ export default function PagamentoPedido({
         setSucesso('');
 
         const pendente = form.status === 'Pendente';
-        const valor = pendente ? 0 : Number(form.valor);
+        const valor = pendente ? 0 : Number(form.valor.replace(/\./g, '').replace(',', '.'));
 
         if (
             !pendente &&
-            (form.valor === '' || Number.isNaN(valor) || valor <= 0)
+            (!Number.isFinite(valor) || valor <= 0)
         ) {
             setErro('Informe um valor pago maior que zero.');
             return;
@@ -201,19 +202,13 @@ export default function PagamentoPedido({
                             Valor pago (R$) *
                         </label>
 
-                        <input
+                        <CampoMoeda
                             id={`valor-${pedido.id}`}
-                            type="number"
-                            inputMode="decimal"
-                            min="0"
-                            step="0.01"
                             className="ifrj-input"
                             value={form.valor}
                             disabled={form.status === 'Pendente'}
-                            onChange={(e) =>
-                                alterarCampo('valor', e.target.value)
-                            }
-                            placeholder="0,00"
+                            onChange={(valor) => alterarCampo('valor', valor)}
+                            aria-label="Valor pago em reais, digitado em centavos"
                         />
 
                         {form.status === 'Pendente' && (

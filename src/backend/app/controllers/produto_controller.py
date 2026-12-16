@@ -134,6 +134,12 @@ def criar_produto(
 ):
     """Cadastra um novo produto no catálogo do vendedor (RF02)."""
     perfil_vendedor_id = _obter_perfil_vendedor_id(vendedor["id"])
+    perfil = (supabase.table("perfis_vendedor").select("url_foto")
+              .eq("id", perfil_vendedor_id).single().execute()).data or {}
+    if not perfil.get("url_foto"):
+        raise HTTPException(400, "Adicione sua foto de perfil comercial antes de anunciar produtos.")
+    if not dados.url_foto:
+        raise HTTPException(400, "A foto do produto é obrigatória para publicar um anúncio.")
 
     payload = dados.model_dump(exclude={"datas_oferta"})
     payload["vendedor_id"] = perfil_vendedor_id
@@ -217,9 +223,13 @@ def atualizar_produto(
 ):
     """Atualiza os dados de um produto pertencente ao vendedor autenticado (RF02)."""
     perfil_vendedor_id = _obter_perfil_vendedor_id(vendedor["id"])
-    _validar_propriedade_produto(produto_id, perfil_vendedor_id)
+    atual = _validar_propriedade_produto(produto_id, perfil_vendedor_id)
 
     payload = dados.model_dump(exclude_unset=True)
+    if "url_foto" in payload and not payload["url_foto"]:
+        raise HTTPException(400, "Todo produto anunciado precisa manter uma foto.")
+    if not (payload.get("url_foto") or atual.get("url_foto")):
+        raise HTTPException(400, "Adicione uma foto ao produto para editá-lo.")
     if not payload:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -246,7 +256,9 @@ def alternar_disponibilidade(
 ):
     """Alterna o status Disponível/Esgotado na vitrine (RF02, RF05)."""
     perfil_vendedor_id = _obter_perfil_vendedor_id(vendedor["id"])
-    _validar_propriedade_produto(produto_id, perfil_vendedor_id)
+    produto = _validar_propriedade_produto(produto_id, perfil_vendedor_id)
+    if dados.disponivel and not produto.get("url_foto"):
+        raise HTTPException(400, "Adicione uma foto ao produto antes de disponibilizá-lo.")
 
     res = (
         supabase.table("produtos")

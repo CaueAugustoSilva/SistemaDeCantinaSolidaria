@@ -106,7 +106,7 @@ def consultar_vitrine(
     ids_vendedores = list({p["vendedor_id"] for p in produtos_ativos})
     perfis = (
         supabase.table("perfis_vendedor")
-        .select("id, usuario_id, turnos_habituais")
+        .select("id, usuario_id, turnos_habituais, url_foto")
         .in_("id", ids_vendedores)
         .execute()
         .data
@@ -130,7 +130,7 @@ def consultar_vitrine(
         uid = pf.get("usuario_id", "")
         # Vendedor suspenso não aparece na vitrine; criar_pedidos_m3
         # já recusa pedidos para os produtos dele (HU18).
-        if uid not in usuarios_map:
+        if uid not in usuarios_map or not pf.get("url_foto"):
             continue
         perfis_map[pf["id"]] = {
             "usuario_id": uid,
@@ -153,6 +153,8 @@ def consultar_vitrine(
 
     produtos_filtrados = []
     for p in produtos_ativos:
+        if not p.get("url_foto"):
+            continue
         if categoria and p["categoria"].strip().lower() != categoria.strip().lower():
             continue
         if vendedor_id and p["vendedor_id"] != vendedor_id:

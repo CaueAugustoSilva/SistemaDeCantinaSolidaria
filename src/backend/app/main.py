@@ -12,6 +12,7 @@ from app.controllers import (
     admin_controller,
     regras_controller,
     interacao_controller,
+    favoritos_controller,
     perfil_comprador_controller,
 )
 
@@ -46,6 +47,7 @@ app.include_router(pagamento_controller.router)
 app.include_router(admin_controller.router)
 app.include_router(regras_controller.router)
 app.include_router(interacao_controller.router)
+app.include_router(favoritos_controller.router)
 
 # Novo controller - Perfil do comprador
 app.include_router(perfil_comprador_controller.router)

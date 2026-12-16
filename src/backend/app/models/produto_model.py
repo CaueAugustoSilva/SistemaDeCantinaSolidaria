@@ -3,6 +3,9 @@ from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 
 
+CATEGORIAS_PRODUTO = Literal["Doces", "Sobremesas", "Salgados", "Bebidas", "Bolos", "Marmitas", "Lanches"]
+
+
 class OfertaDataItem(BaseModel):
     data_disponivel: date
     turno: Optional[str] = Field(None, max_length=50, description="Ex: Manhã, Tarde, Noite")
@@ -13,7 +16,7 @@ class ProdutoCreate(BaseModel):
     nome: str = Field(..., min_length=2, max_length=120)
     descricao: Optional[str] = Field(None, max_length=500)
     tipo: Literal["comida", "bebida"]
-    categoria: str = Field(..., max_length=60)
+    categoria: CATEGORIAS_PRODUTO
     preco_unitario: float = Field(..., gt=0)
     url_foto: Optional[str] = None
     disponivel: bool = Field(default=True)
@@ -28,7 +31,7 @@ class ProdutoUpdate(BaseModel):
     nome: Optional[str] = Field(None, min_length=2, max_length=120)
     descricao: Optional[str] = Field(None, max_length=500)
     tipo: Optional[Literal["comida", "bebida"]] = None
-    categoria: Optional[str] = Field(None, max_length=60)
+    categoria: Optional[CATEGORIAS_PRODUTO] = None
     preco_unitario: Optional[float] = Field(None, gt=0)
     url_foto: Optional[str] = None
     disponivel: Optional[bool] = None

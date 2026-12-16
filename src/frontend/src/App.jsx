@@ -696,7 +696,7 @@ export default function App() {
             )}
 
             {/* MEU PERFIL - COMPRADOR */}
-            {podeComprar && (
+            {(podeComprar || podeVender || podeAdministrar) && (
               <Link
                 to="/meu-perfil"
                 title="Meu perfil"
@@ -974,7 +974,7 @@ export default function App() {
           <Route
             path="/meu-perfil"
             element={
-              podeComprar
+              (podeComprar || podeVender || podeAdministrar)
                 ? <PerfilCompradorPage
                     usuario={usuario}
                     onAtualizarUsuario={setUsuario}

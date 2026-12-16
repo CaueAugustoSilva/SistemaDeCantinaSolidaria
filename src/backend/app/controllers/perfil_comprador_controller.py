@@ -1,11 +1,12 @@
 """Edição segura de contato e credenciais para usuários autenticados."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+import uuid
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr, Field
 from app.database import supabase, criar_cliente_auth
 from app.services.auth_service import obter_usuario_atual
 
-router = APIRouter(prefix="/usuarios/perfil", tags=["Perfil do comprador"])
+router = APIRouter(prefix="/usuarios/perfil", tags=["Meu perfil"])
 seguranca = HTTPBearer()
 
 
@@ -119,3 +120,37 @@ def atualizar_senha(dados: AtualizarSenha, usuario: dict = Depends(obter_usuario
     except Exception as exc:
         raise HTTPException(400, "Não foi possível alterar a senha.") from exc
     return {"mensagem": "Senha atualizada! Use a nova senha no próximo acesso."}
+
+@router.post("/foto")
+async def atualizar_foto_pessoal(arquivo: UploadFile = File(...), usuario: dict = Depends(obter_usuario_atual)):
+    """Foto pessoal opcional, separada da foto comercial obrigatória do vendedor."""
+    extensoes = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+    tipo = arquivo.content_type or ""
+    if tipo not in extensoes:
+        raise HTTPException(400, "Selecione uma foto JPG, PNG ou WEBP.")
+    conteudo = await arquivo.read(3 * 1024 * 1024 + 1)
+    await arquivo.close()
+    if not conteudo or len(conteudo) > 3 * 1024 * 1024:
+        raise HTTPException(400, "A foto deve possuir até 3 MB.")
+    valido = ((tipo == "image/jpeg" and conteudo.startswith(b"\xff\xd8\xff"))
+              or (tipo == "image/png" and conteudo.startswith(b"\x89PNG\r\n\x1a\n"))
+              or (tipo == "image/webp" and conteudo.startswith(b"RIFF") and conteudo[8:12] == b"WEBP"))
+    if not valido:
+        raise HTTPException(400, "O conteúdo enviado não corresponde ao formato de imagem.")
+    caminho = f"{usuario['id']}/{uuid.uuid4().hex}.{extensoes[tipo]}"
+    bucket = supabase.storage.from_("perfis-usuarios")
+    try:
+        bucket.upload(path=caminho, file=conteudo,
+                      file_options={"content-type": tipo})
+        url = bucket.get_public_url(caminho)
+        resultado = (supabase.table("usuarios").update({"foto_url": url})
+                     .eq("id", usuario["id"]).execute())
+        if not resultado.data:
+            raise ValueError("Usuário não encontrado")
+        return {"foto_url": url}
+    except Exception as exc:
+        try:
+            bucket.remove([caminho])
+        except Exception:
+            pass
+        raise HTTPException(502, "Não foi possível salvar a foto pessoal.") from exc

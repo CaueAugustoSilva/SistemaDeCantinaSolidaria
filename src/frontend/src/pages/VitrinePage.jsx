@@ -15,11 +15,13 @@ import {
   CakeSlice,
   Coffee,
   Sandwich,
+  Heart,
   Package,
   Search
 } from 'lucide-react';
 
 import { apiRequest } from '../services/api';
+import DataBR from '../components/DataBR';
 
 function obterHoje() {
   const agora = new Date();
@@ -221,8 +223,8 @@ function CarrosselCategoria({
 
       <div
         ref={trilhoRef}
-        className="flex gap-4 overflow-x-auto overflow-y-hidden scroll-smooth snap-x snap-mandatory py-3 px-2 -mx-2"
-        style={{ scrollbarWidth: 'thin' }}
+        className="cantina-carrossel flex gap-4 overflow-x-auto overflow-y-hidden scroll-smooth snap-x snap-mandatory py-3 px-2 -mx-2"
+        style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
       >
         {produtos.map((produto) => (
           <div key={produto.id} className="snap-start shrink-0">
@@ -257,6 +259,8 @@ export default function VitrinePage({
     useState('');
   const [busca, setBusca] = useState('');
 
+  const [favoritosIds, setFavoritosIds] = useState([]);
+  const [erroFavorito, setErroFavorito] = useState('');
   const [produtos, setProdutos] = useState([]);
   const [categoriasDisponiveis, setCategoriasDisponiveis] =
     useState([]);
@@ -269,7 +273,7 @@ export default function VitrinePage({
   // A página do vendedor mostra sempre suas ofertas de hoje.
   const dataConsulta = vendedorAbertoId
     ? hoje
-    : dataSelecionada;
+    : (dataSelecionada || hoje);
 
   useEffect(() => {
     let ativo = true;
@@ -316,6 +320,24 @@ export default function VitrinePage({
       clearTimeout(inicio);
     };
   }, [dataConsulta]);
+
+  useEffect(() => {
+    if (!['comprador','ambos'].includes(usuarioAtual?.papel)) return;
+    let ativo = true;
+    apiRequest('/favoritos').then(dados => {
+      if (ativo) setFavoritosIds(dados.vendedores_ids || []);
+    }).catch(err => { if(ativo) setErroFavorito(err.message); });
+    return () => { ativo = false; };
+  }, [usuarioAtual?.id, usuarioAtual?.papel]);
+
+  async function alternarFavorito(id) {
+    const favorito = favoritosIds.includes(id);
+    try {
+      await apiRequest(`/favoritos/${id}`, {method: favorito ? 'DELETE' : 'POST'});
+      setFavoritosIds(anteriores => favorito ? anteriores.filter(valor => valor !== id) : [...anteriores, id]);
+      setErroFavorito('');
+    } catch(err) {setErroFavorito(err.message || 'Não foi possível atualizar favoritos.');}
+  }
 
   function abrirVendedor(id) {
     setParametros({ vendedor: id });
@@ -431,6 +453,13 @@ export default function VitrinePage({
               <h1 className="font-extrabold text-xl">
                 {nome}
               </h1>
+              {['comprador','ambos'].includes(usuarioAtual?.papel) && (
+                <button type="button" onClick={() => alternarFavorito(vendedorAbertoId)}
+                  className="inline-flex items-center gap-2 bg-white/15 rounded-lg px-3 py-1.5 mt-2 text-xs font-bold">
+                  <Heart size={16} fill={favoritosIds.includes(vendedorAbertoId) ? 'currentColor' : 'none'} />
+                  {favoritosIds.includes(vendedorAbertoId) ? 'Desfavoritar vendedor' : 'Favoritar vendedor'}
+                </button>
+              )}
 
               <p className="text-xs text-emerald-100 mt-1">
                 Cantina Solidária • IFRJ
@@ -454,6 +483,7 @@ export default function VitrinePage({
           </p>
         </div>
 
+        {erroFavorito && <p role="alert" className="text-xs text-[#C8102E]">{erroFavorito}</p>}
         {erro && (
           <div role="alert" className="p-3 rounded-xl bg-[#FDECEC] text-[#C8102E] text-sm">
             {erro}
@@ -613,16 +643,8 @@ export default function VitrinePage({
               Data
             </label>
 
-            <input
-              id="data-oferta"
-              type="date"
-              min={hoje}
-              value={dataSelecionada}
-              onChange={(e) =>
-                setDataSelecionada(e.target.value || hoje)
-              }
-              className="ifrj-input"
-            />
+            <DataBR id="data-oferta" value={dataSelecionada}
+              min={hoje} onChange={setDataSelecionada} />
           </div>
 
           <div>
@@ -732,6 +754,13 @@ export default function VitrinePage({
         </div>
       ) : (
         <div className="space-y-7">
+          {favoritosIds.length > 0 && filtrados.some(p => favoritosIds.includes(p.vendedor_id)) && (
+            <CarrosselCategoria
+              secao={{nome:'Meus vendedores favoritos',descricao:'Ofertas dos vendedores que você acompanha',icone:Heart}}
+              produtos={filtrados.filter(p => favoritosIds.includes(p.vendedor_id))}
+              onAbrirVendedor={abrirVendedor}
+            />
+          )}
           {SECOES.map((secao) => (
             <CarrosselCategoria
               key={secao.nome}

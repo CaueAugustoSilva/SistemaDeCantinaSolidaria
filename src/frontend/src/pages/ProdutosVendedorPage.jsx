@@ -22,17 +22,22 @@ import {
   ShoppingBag
 } from 'lucide-react';
 
+import DataBR from '../components/DataBR';
+import CampoMoeda from '../components/CampoMoeda';
+
 import {
   apiRequest,
   uploadProdutoFoto
 } from '../services/api';
+
+const CATEGORIAS = ['Doces', 'Sobremesas', 'Salgados', 'Bebidas', 'Bolos', 'Marmitas', 'Lanches'];
 
 const FORM_INICIAL = {
   nome: '',
   descricao: '',
   tipo: 'comida',
   categoria: '',
-  preco_unitario: '',
+  preco_unitario: '0,00',
   url_foto: '',
   disponivel: true,
   aceita_encomenda: true
@@ -182,9 +187,7 @@ export default function ProdutosVendedorPage() {
       descricao: produto.descricao || '',
       tipo: produto.tipo || 'comida',
       categoria: produto.categoria || '',
-      preco_unitario: String(
-        produto.preco_unitario ?? ''
-      ),
+      preco_unitario: Number(produto.preco_unitario || 0).toFixed(2).replace('.', ','),
       url_foto: produto.url_foto || '',
       disponivel: Boolean(produto.disponivel),
       aceita_encomenda: Boolean(
@@ -347,7 +350,7 @@ export default function ProdutosVendedorPage() {
     setSucesso('');
 
     const preco = Number(
-      String(form.preco_unitario).replace(',', '.')
+      String(form.preco_unitario).replace(/\./g, '').replace(',', '.')
     );
 
     if (!Number.isFinite(preco) || preco <= 0) {
@@ -360,6 +363,14 @@ export default function ProdutosVendedorPage() {
       return;
     }
 
+    if (!CATEGORIAS.includes(form.categoria)) {
+      setErro('Selecione uma categoria válida.');
+      return;
+    }
+    if (!arquivoFoto && !form.url_foto) {
+      setErro('Adicione uma foto do produto antes de publicar.');
+      return;
+    }
     setSalvando(true);
 
     try {
@@ -866,18 +877,19 @@ export default function ProdutosVendedorPage() {
                     Preço unitário (R$) *
                   </label>
 
-                  <input
+                  <CampoMoeda
                     id="prod-preco"
-                    type="number"
                     name="preco_unitario"
-                    min="0.01"
-                    step="0.01"
                     required
                     value={form.preco_unitario}
-                    onChange={handleChange}
-                    placeholder="12.00"
+                    onChange={(valor) => setForm(anterior => ({
+                      ...anterior,
+                      preco_unitario: valor
+                    }))}
                     className="ifrj-input"
+                    aria-label="Preço unitário em reais, digitado em centavos"
                   />
+                  <p className="text-[11px] text-[#4A5550] mt-1">Digite os centavos: 5 → 0,05; 50 → 0,50; 500 → 5,00.</p>
                 </div>
 
                 <div>
@@ -902,26 +914,11 @@ export default function ProdutosVendedorPage() {
                     Categoria *
                   </label>
 
-                  <input
-                    id="prod-categoria"
-                    name="categoria"
-                    list="categorias-sugeridas"
-                    required
-                    value={form.categoria}
-                    onChange={handleChange}
-                    placeholder="Ex.: Doces"
-                    className="ifrj-input"
-                  />
-
-                  <datalist id="categorias-sugeridas">
-                    <option value="Doces" />
-                    <option value="Sobremesas" />
-                    <option value="Salgados" />
-                    <option value="Bebidas" />
-                    <option value="Bolos" />
-                    <option value="Marmitas" />
-                    <option value="Lanches" />
-                  </datalist>
+                  <select id="prod-categoria" name="categoria" required
+                    value={form.categoria} onChange={handleChange} className="ifrj-input">
+                    <option value="">Selecione uma categoria</option>
+                    {CATEGORIAS.map(categoria => <option key={categoria} value={categoria}>{categoria}</option>)}
+                  </select>
                 </div>
               </div>
 
@@ -945,13 +942,14 @@ export default function ProdutosVendedorPage() {
 
               <div className="space-y-3">
                 <label className="ifrj-label" htmlFor="prod-foto">
-                  Foto do produto (opcional)
+                  Foto do produto *
                 </label>
 
                 <input
                   id="prod-foto"
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
+                  required={!editandoId && !form.url_foto}
                   onChange={selecionarFoto}
                   className="block w-full text-xs text-[#4A5550] file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-[#E8F5EC] file:text-[#1B6B38] file:font-bold cursor-pointer"
                 />
@@ -1024,19 +1022,9 @@ export default function ProdutosVendedorPage() {
                       Data
                     </label>
 
-                    <input
-                      id="oferta-data"
-                      type="date"
-                      min={hojeLocal()}
+                    <DataBR id="oferta-data" min={hojeLocal()}
                       value={novaData.data_disponivel}
-                      onChange={(e) =>
-                        setNovaData((anterior) => ({
-                          ...anterior,
-                          data_disponivel: e.target.value
-                        }))
-                      }
-                      className="ifrj-input"
-                    />
+                      onChange={(valor) => setNovaData(anterior => ({...anterior,data_disponivel:valor}))} />
                   </div>
 
                   <div>

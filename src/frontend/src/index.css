@@ -67,3 +67,6 @@
            hover:bg-[#FAD6DB];
   }
 }
+/* Esconde a barra de rolagem, preservando o carrossel por toque e setas. */
+.cantina-carrossel::-webkit-scrollbar { display: none; }
+.cantina-carrossel { scrollbar-width: none; -ms-overflow-style: none; }

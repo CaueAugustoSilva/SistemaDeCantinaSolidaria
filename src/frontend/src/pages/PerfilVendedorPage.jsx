@@ -190,6 +190,10 @@ export default function PerfilVendedorPage({
 
     setErro('');
     setSucesso('');
+    if (!fotoUrl && !arquivoFoto) {
+      setErro('Para completar o perfil de vendedor, adicione uma foto.');
+      return;
+    }
     setSalvando(true);
 
     try {
@@ -458,7 +462,7 @@ export default function PerfilVendedorPage({
                 />
 
                 <h3 className="font-bold text-sm">
-                  Foto de perfil
+                  Foto de perfil obrigatória
                 </h3>
               </div>
 

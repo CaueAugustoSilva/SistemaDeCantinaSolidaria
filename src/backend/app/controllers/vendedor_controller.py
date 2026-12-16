@@ -1,5 +1,9 @@
 
 import uuid
+from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from fastapi import Query
 
 from fastapi import (
     APIRouter,
@@ -298,30 +302,81 @@ async def enviar_foto_perfil(
 # RESUMO DE PEDIDOS E VENDAS
 # =====================================================
 
+# =====================================================
+# RESUMO MENSAL DO VENDEDOR
+# Pedidos: mês da data_solicitacao.
+# Receita/vendas: mês da data_consolidacao.
+# Mês civil em America/Sao_Paulo.
+# =====================================================
+
 STATUS_PEDIDO = (
-    "Pendente",
-    "Aceito",
-    "Em Preparo",
-    "Pronto para Retirada",
-    "Entregue",
-    "Recusado",
-    "Cancelado",
+    "Pendente", "Aceito", "Em Preparo", "Pronto para Retirada",
+    "Entregue", "Recusado", "Cancelado",
 )
-
-STATUS_FORA_DA_RECEITA = (
-    "Pendente",
-    "Recusado",
-    "Cancelado",
-)
+STATUS_FORA_DA_RECEITA = {"Pendente", "Recusado", "Cancelado"}
+try:
+    FUSO_RELATORIO = ZoneInfo("America/Sao_Paulo")
+except ZoneInfoNotFoundError:
+    # Windows sem base IANA instalada: UTC-03 é válido para meses atuais
+    # (Brasil não adota horário de verão desde 2019).
+    FUSO_RELATORIO = timezone(timedelta(hours=-3))
+TAMANHO_PAGINA = 1000
 
 
-@router.get(
-    "/resumo",
-    response_model=ResumoVendedorResponse
-)
+def _intervalo_mes(mes: str | None):
+    """Retorna início e fim exclusivo do mês em UTC para consultar timestamptz."""
+    if mes is None:
+        agora = datetime.now(FUSO_RELATORIO)
+        ano, numero_mes = agora.year, agora.month
+    else:
+        try:
+            ano, numero_mes = map(int, mes.split("-"))
+            if not (1 <= ano <= 9999 and 1 <= numero_mes <= 12):
+                raise ValueError("Mês fora do intervalo")
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(422, "Informe o mês no formato AAAA-MM.") from exc
+
+    if ano == 9999 and numero_mes == 12:
+        raise HTTPException(422, "Mês fora do intervalo suportado.")
+
+    inicio = datetime(ano, numero_mes, 1, tzinfo=FUSO_RELATORIO)
+    if numero_mes == 12:
+        fim = datetime(ano + 1, 1, 1, tzinfo=FUSO_RELATORIO)
+    else:
+        fim = datetime(ano, numero_mes + 1, 1, tzinfo=FUSO_RELATORIO)
+
+    return (
+        inicio.astimezone(timezone.utc).isoformat(),
+        fim.astimezone(timezone.utc).isoformat(),
+    )
+
+
+def _paginar(construir_consulta):
+    """Busca todas as páginas, evitando truncamento dos resultados Supabase."""
+    todos = []
+    deslocamento = 0
+    while True:
+        dados = construir_consulta().range(
+            deslocamento, deslocamento + TAMANHO_PAGINA - 1
+        ).execute().data or []
+        todos.extend(dados)
+        if len(dados) < TAMANHO_PAGINA:
+            break
+        deslocamento += TAMANHO_PAGINA
+    return todos
+
+
+@router.get("/resumo", response_model=ResumoVendedorResponse)
 def resumo_vendas_vendedor(
-    vendedor: dict = Depends(exigir_vendedor)
+    mes: str | None = Query(
+        default=None,
+        pattern=r"^\d{4}-(0[1-9]|1[0-2])$",
+        description="Mês de referência no formato AAAA-MM. Padrão: mês atual.",
+    ),
+    vendedor: dict = Depends(exigir_vendedor),
 ):
+    inicio_utc, fim_utc = _intervalo_mes(mes)
+
     perfil = (
         supabase.table("perfis_vendedor")
         .select("id")
@@ -329,59 +384,57 @@ def resumo_vendas_vendedor(
         .limit(1)
         .execute()
     )
-
     if not perfil.data:
-        raise HTTPException(
-            status_code=404,
-            detail="Perfil de vendedor não encontrado."
-        )
+        raise HTTPException(404, "Perfil de vendedor não encontrado.")
+    vendedor_id = perfil.data[0]["id"]
 
-    pedidos = (
+    # Situações dos pedidos CRIADOS no mês selecionado.
+    pedidos_mes = _paginar(lambda: (
         supabase.table("pedidos")
         .select("id,status")
-        .eq("vendedor_id", perfil.data[0]["id"])
-        .execute()
-    ).data or []
+        .eq("vendedor_id", vendedor_id)
+        .gte("data_solicitacao", inicio_utc)
+        .lt("data_solicitacao", fim_utc)
+        .order("id")
+    ))
+    contagens = {situacao: 0 for situacao in STATUS_PEDIDO}
+    for pedido in pedidos_mes:
+        situacao = pedido["status"]
+        contagens[situacao] = contagens.get(situacao, 0) + 1
 
-    pedidos_por_status = {
-        s: 0 for s in STATUS_PEDIDO
-    }
-
-    status_por_pedido = {}
-
-    for pedido in pedidos:
-        status_por_pedido[pedido["id"]] = pedido["status"]
-
-        pedidos_por_status[pedido["status"]] = (
-            pedidos_por_status.get(pedido["status"], 0) + 1
-        )
-
-    vendas = []
-
-    if status_por_pedido:
-        vendas = (
+    # Vendas consolidadas NO MÊS, inclusive de pedidos feitos antes.
+    # Consulta apenas IDs pertencentes ao vendedor autenticado.
+    pedidos_vendedor = _paginar(lambda: (
+        supabase.table("pedidos")
+        .select("id,status")
+        .eq("vendedor_id", vendedor_id)
+        .order("id")
+    ))
+    status_por_id = {p["id"]: p["status"] for p in pedidos_vendedor}
+    ids = list(status_por_id)
+    vendas_mes = []
+    for posicao in range(0, len(ids), 100):
+        bloco = ids[posicao:posicao + 100]
+        vendas_mes.extend(_paginar(lambda bloco=bloco: (
             supabase.table("vendas")
-            .select("pedido_id,valor_final_recebido")
-            .in_("pedido_id", list(status_por_pedido))
-            .execute()
-        ).data or []
+            .select("id,pedido_id,valor_final_recebido")
+            .in_("pedido_id", bloco)
+            .gte("data_consolidacao", inicio_utc)
+            .lt("data_consolidacao", fim_utc)
+            .order("id")
+        )))
 
     vendas_validas = [
-        venda for venda in vendas
-        if status_por_pedido.get(
-            venda["pedido_id"]
-        ) not in STATUS_FORA_DA_RECEITA
+        venda for venda in vendas_mes
+        if status_por_id.get(venda["pedido_id"]) not in STATUS_FORA_DA_RECEITA
     ]
 
     return {
-        "pedidos_por_status": pedidos_por_status,
-        "total_pedidos": len(pedidos),
+        "pedidos_por_status": contagens,
+        "total_pedidos": len(pedidos_mes),
         "vendas_concluidas": len(vendas_validas),
         "receita_recebida": round(
-            sum(
-                float(v["valor_final_recebido"])
-                for v in vendas_validas
-            ),
-            2
+            sum(float(venda["valor_final_recebido"]) for venda in vendas_validas),
+            2,
         ),
     }

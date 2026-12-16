@@ -3,9 +3,12 @@ import {
   UserRound, Mail, Phone, LockKeyhole, CheckCircle2,
   AlertCircle, ShieldCheck, Eye, EyeOff, Info
 } from 'lucide-react';
-import { apiRequest } from '../services/api';
+import { apiRequest, obterToken } from '../services/api';
+import PerfilVendedorPage from './PerfilVendedorPage';
 
 export default function PerfilCompradorPage({ usuario, onAtualizarUsuario }) {
+  const [fotoUrl, setFotoUrl] = useState(usuario?.foto_url || '');
+  const [enviandoFoto, setEnviandoFoto] = useState(false);
   const [telefone, setTelefone] = useState(usuario?.telefone || '');
   const [email, setEmail] = useState(usuario?.email || '');
   const [emailNovo, setEmailNovo] = useState('');
@@ -26,6 +29,7 @@ export default function PerfilCompradorPage({ usuario, onAtualizarUsuario }) {
         const dados = await apiRequest('/usuarios/perfil');
         if (!ativo) return;
         setEmail(dados.email || '');
+        setFotoUrl(dados.foto_url || '');
         setTelefone(dados.telefone || '');
         onAtualizarUsuario?.(dados);
       } catch (e) {
@@ -36,7 +40,7 @@ export default function PerfilCompradorPage({ usuario, onAtualizarUsuario }) {
     }, 0);
     return () => { ativo = false; clearTimeout(inicio); };
   // Carrega ao abrir a página, sem provocar recarregamento contínuo.
-  }, []);
+  }, [onAtualizarUsuario]);
 
   async function executar(nome, callback) {
     setMensagem('');
@@ -92,6 +96,31 @@ export default function PerfilCompradorPage({ usuario, onAtualizarUsuario }) {
     });
   }
 
+  async function alterarFoto(e) {
+    const arquivo = e.target.files?.[0];
+    if (!arquivo) return;
+    setErro('');
+    if (!['image/jpeg','image/png','image/webp'].includes(arquivo.type) || arquivo.size > 3*1024*1024) {
+      setErro('Selecione JPG, PNG ou WEBP, até 3 MB.'); return;
+    }
+    setEnviandoFoto(true);
+    try {
+      await apiRequest('/usuarios/perfil');
+      const formulario = new FormData();
+      formulario.append('arquivo', arquivo);
+      const resposta = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/usuarios/perfil/foto`, {
+        method: 'POST', headers: {Authorization: `Bearer ${obterToken()}`}, body: formulario
+      });
+      const dados = await resposta.json();
+      if (!resposta.ok) throw new Error(dados.detail || 'Erro ao enviar foto.');
+      setFotoUrl(dados.foto_url);
+      onAtualizarUsuario?.({...usuario,foto_url:dados.foto_url});
+      setMensagem('Foto de perfil atualizada!');
+    } catch (err) {setErro(err.message);} finally {setEnviandoFoto(false);}
+  }
+
+  const podeVender = ['vendedor','ambos'].includes(usuario?.papel);
+
   return (
     <div className="space-y-5">
       <div className="rounded-2xl bg-gradient-to-r from-[#0F3D20] to-[#1B6B38] text-white p-5">
@@ -101,13 +130,21 @@ export default function PerfilCompradorPage({ usuario, onAtualizarUsuario }) {
 
       <section className="ifrj-card p-5 space-y-3">
         <div className="flex items-center gap-3">
-          <div className="rounded-full bg-[#E8F5EC] p-3"><UserRound size={24} className="text-[#1B6B38]"/></div>
+          <div className="rounded-full bg-[#E8F5EC] h-14 w-14 overflow-hidden flex items-center justify-center">
+            {fotoUrl ? <img src={fotoUrl} alt="Foto pessoal" className="w-full h-full object-cover"/> : <UserRound size={24} className="text-[#1B6B38]"/>}
+          </div>
           <div>
             <h2 className="font-extrabold text-[#0F3D20]">{usuario?.nome || 'Comprador'}</h2>
             <p className="text-xs text-[#4A5550]">Campus {usuario?.campus || 'IFRJ'} • {usuario?.papel}</p>
           </div>
         </div>
         <p className="text-xs text-[#4A5550] flex gap-2"><ShieldCheck size={16} className="text-[#1B6B38]"/> Seus dados só podem ser alterados na sua própria conta.</p>
+        <div className="space-y-2">
+          <label htmlFor="foto-pessoal" className="ifrj-label">Foto pessoal (opcional para comprador)</label>
+          <input id="foto-pessoal" type="file" accept="image/jpeg,image/png,image/webp" onChange={alterarFoto}
+            disabled={enviandoFoto} className="block text-xs w-full" />
+          <p className="text-xs text-[#4A5550]">{enviandoFoto ? 'Enviando foto...' : 'JPG, PNG ou WEBP • até 3 MB.'}</p>
+        </div>
       </section>
 
       {erro && <div role="alert" className="rounded-xl bg-[#FDECEC] p-3 text-sm text-[#C8102E] flex items-center gap-2"><AlertCircle size={17}/>{erro}</div>}
@@ -147,6 +184,13 @@ export default function PerfilCompradorPage({ usuario, onAtualizarUsuario }) {
           <button className="ifrj-btn-primary" disabled={Boolean(salvando)} type="submit"><ShieldCheck size={16}/>{salvando === 'senha' ? 'Atualizando...' : 'Atualizar senha'}</button>
         </form>
       </>}
+      {podeVender && <section className="space-y-3">
+        <div className="rounded-xl bg-[#E8F5EC] border border-[#D5DDD8] p-4 text-sm text-[#0F3D20]">
+          <strong>Área comercial do vendedor</strong>
+          <p className="text-xs mt-1">Além dos seus dados pessoais, mantenha sua apresentação, disponibilidade, foto obrigatória e PIX atualizados.</p>
+        </div>
+        <PerfilVendedorPage usuario={usuario} onAtualizarUsuario={onAtualizarUsuario}/>
+      </section>}
     </div>
   );
 }
