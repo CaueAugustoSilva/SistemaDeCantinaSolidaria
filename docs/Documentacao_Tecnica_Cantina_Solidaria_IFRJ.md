@@ -19,7 +19,9 @@
 | Versão | Data | Atividade/Entrega | Responsável(is) | Principais alterações |
 | :--- | :--- | :--- | :--- | :--- |
 | **1.0** | 12/11/2026 | Entrega AV1 – Documentação técnica inicial | Cauê Augusto, Gabriel Pires e Marcelo Oliveira | Elaboração inicial: contexto, escopo do MVP, requisitos (RF, RNF e RN), modelos C4 (níveis 1 e 2), diagrama de classes, modelo lógico, estilo arquitetural e decisões tecnológicas. |
-| **1.1** | 22/11/2026 | Revisão dos requisitos e consolidação M1/M2 | Cauê Augusto, Gabriel Pires e Marcelo Oliveira | Alinhamento com Especificação de Requisitos v1.1 (RF14 e RN12), atualização do diagrama de contêineres C4 (nível 2), detalhamento das restrições do modelo lógico e concretização das tecnologias do MVP. |
+| **1.1** | 22/11/2026 | Entrega Sprints 1 e 2 (Módulos M1 e M2) | Cauê Augusto, Gabriel Pires e Marcelo Oliveira | Alinhamento com a Especificação de Requisitos v1.1 (`RF14` e `RN12`), atualização do diagrama de contêineres C4 (nível 2), implementação de contas/perfis, CRUD de produtos com foto (`produtos-fotos`), agendamento de datas de oferta, vitrine digital filtrável (`RF01`–`RF05`) e redesign responsivo na paleta oficial do IFRJ. |
+| **1.2** | 04/12/2026 | Entrega Sprint 3 (Módulos M3, M4 e M6) | Cauê Augusto, Gabriel Pires e Marcelo Oliveira | Implementação da sacola e criação de pedidos com separação automática por vendedor (`RN01`), preservação histórica de preços (`RN03`), bloqueio de autocompra (`RN12`), painel de atendimento com máquina de estados e justificativa obrigatória para recusa/cancelamento (`RN08`) e acompanhamento/histórico do comprador (`RF06`–`RF09`, `RF11`). |
+| **1.3** | 15/12/2026 | Entrega Sprint 4 e Fechamento do MVP (Módulos M5, M7 e M8) | Cauê Augusto, Gabriel Pires e Marcelo Oliveira | Implementação do registro manual de pagamentos (`RN07`), consolidação de vendas após entrega (`RN04`), resumo gerencial de vendas e indicadores de receita (`RF12`, `RN05`), seção de regras e orientações da Cantina (`RF13`) e painel administrativo de suspensão/reativação de contas (`RF15`). |
 
 ---
 
@@ -175,7 +177,7 @@ C4Context
 
 ### 2.2 Modelo de arquitetura — contêineres (C4, nível 2)
 
-O diagrama de contêineres detalha a divisão técnica da solução em front-end (SPA em React), back-end (API REST em Python/FastAPI) e infraestrutura gerenciada (Supabase). Por segurança e centralização das regras de negócio, o front-end comunica-se exclusivamente com a API REST via JSON/HTTPS, cabendo ao back-end intermediar a validação de sessões (JWT), o armazenamento de imagens no bucket `produtos-fotos` e a persistência no PostgreSQL.
+O diagrama de contêineres detalha a arquitetura cliente-servidor adotada no MVP. O front-end (SPA em React) comunica-se exclusivamente com a API REST (FastAPI) via JSON/HTTPS autenticado por JWT, cabendo ao back-end aplicar todas as regras de negócio (RN01 a RN12), gerenciar sessões, realizar uploads no bucket `produtos-fotos` e persistir os registros no PostgreSQL.
 
 ```mermaid
 C4Container
@@ -184,19 +186,19 @@ C4Container
     Person(usuario, "Usuário (Comprador / Vendedor / Administrador Geral)", "Acessa o sistema pelo navegador do smartphone ou do desktop.")
 
     Container_Boundary(c1, "Sistema Cantina Solidária IFRJ") {
-        Container(webApp, "Aplicação Web SPA (View)", "React, Vite, Tailwind CSS v4, React Router", "Interface mobile-first que exibe a vitrine, o pedido em montagem e os painéis do vendedor e do administrador.")
-        Container(apiBackend, "API Back-end (Controller / Service / Model)", "Python, FastAPI, Pydantic", "API REST que aplica as regras de negócio, intermedia autenticação/uploads e valida pedidos, pagamentos e vendas.")
+        Container(webApp, "Aplicação Web SPA (View)", "React, Vite, Tailwind CSS v4, React Router", "Interface mobile-first com vitrine filtrável, sacola por vendedor, painel de atendimento, indicadores e área administrativa.")
+        Container(apiBackend, "API Back-end (Controller / Service / Model)", "Python, FastAPI, Pydantic", "API REST que aplica as regras de negócio (RN01–RN12), controla a máquina de estados dos pedidos e consolida pagamentos, vendas e relatórios.")
     }
 
     Container_Boundary(c2, "Infraestrutura Supabase (BaaS)") {
-        ContainerDb(database, "Banco de Dados Relacional", "PostgreSQL (Supabase)", "Armazena usuários, perfis, produtos, ofertas, pedidos, pagamentos, vendas e regras.")
-        Container(authStorage, "Auth e Storage", "Supabase Auth e Bucket 'produtos-fotos'", "Gerencia credenciais, valida tokens JWT e hospeda as imagens públicas dos produtos.")
+        ContainerDb(database, "Banco de Dados Relacional", "PostgreSQL (Supabase)", "Armazena as 9 tabelas do modelo lógico: usuários, perfis, produtos, ofertas, pedidos, itens, pagamentos, vendas e regras.")
+        Container(authStorage, "Auth e Storage", "Supabase Auth e Bucket 'produtos-fotos'", "Gerencia contas e tokens JWT e hospeda as fotos dos produtos.")
     }
 
     Rel(usuario, webApp, "Interage com a interface", "HTTPS")
-    Rel(webApp, apiBackend, "Consome endpoints REST", "JSON / HTTPS (JWT)")
-    Rel(apiBackend, database, "Executa consultas e persistência", "HTTPS / PostgREST")
-    Rel(apiBackend, authStorage, "Cria contas, valida JWT e envia fotos", "HTTPS / SDK")
+    Rel(webApp, apiBackend, "Consome endpoints REST", "JSON / HTTPS (Bearer JWT)")
+    Rel(apiBackend, database, "Executa operações de leitura e escrita", "HTTPS / PostgREST")
+    Rel(apiBackend, authStorage, "Provisiona contas, valida JWT e envia imagens", "HTTPS / SDK")
 ```
 
 *Figura 2 – Diagrama de contêineres do Sistema Cantina Solidária IFRJ (C4, nível 2).*
@@ -449,7 +451,7 @@ erDiagram
 
 ### 2.5 Estilo arquitetural e justificativa
 
-#### Estilo adotado: MVC (Model-View-Controller) em arquitetura cliente-servidor
+#### Estilo adotado: MVC (Model-View-Controller) em arquitetura cliente-servidor + Camada de Serviços
 
 A solução será estruturada segundo o padrão arquitetural MVC, desacoplado sobre uma comunicação cliente-servidor via API REST:
 
