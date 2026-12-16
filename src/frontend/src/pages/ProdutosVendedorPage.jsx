@@ -421,27 +421,72 @@ export default function ProdutosVendedorPage() {
         });
       }
 
+
       const mensagem = editandoId
         ? 'Produto atualizado com sucesso!'
         : 'Produto cadastrado com sucesso!';
 
-      // Atualiza o catálogo antes de fechar.
-      const lista = await apiRequest(
-        `/produtos?vendedor_id=${perfilVendedorId}`
-      );
+      // O produto já foi salvo com sucesso no backend.
+      // A atualização do catálogo é uma operação separada.
+      let catalogoAtualizado = false;
 
-      setProdutos(Array.isArray(lista) ? lista : []);
+      try {
+        let idVendedor = perfilVendedorId;
+
+        // Recupera o ID se o estado ainda estiver vazio.
+        if (!idVendedor) {
+          const perfil = await apiRequest(
+            '/vendedores/perfil'
+          );
+
+          idVendedor = perfil?.id;
+
+          if (idVendedor) {
+            setPerfilVendedorId(idVendedor);
+          }
+        }
+
+        if (!idVendedor) {
+          throw new Error(
+            'Identificador do vendedor não disponível.'
+          );
+        }
+
+        const lista = await apiRequest(
+          `/produtos?vendedor_id=${encodeURIComponent(idVendedor)}`
+        );
+
+        setProdutos(Array.isArray(lista) ? lista : []);
+        catalogoAtualizado = true;
+
+      } catch (erroCatalogo) {
+        console.error(
+          'Produto salvo, mas houve falha ao atualizar o catálogo:',
+          erroCatalogo
+        );
+      }
+
+      // Fecha o formulário após a confirmação do cadastro.
       setModalAberto(false);
       resetarFormulario();
       setSucesso(mensagem);
+
+      if (!catalogoAtualizado) {
+        // Tenta recarregar o catálogo em segundo plano
+        // sem invalidar o cadastro realizado.
+        void carregarDados();
+      }
+
     } catch (err) {
       setErro(
         err.message || 'Não foi possível salvar o produto.'
       );
+
     } finally {
       setSalvando(false);
     }
   }
+
 
   // ===================================================
   // DISPONIBILIDADE E EXCLUSÃO

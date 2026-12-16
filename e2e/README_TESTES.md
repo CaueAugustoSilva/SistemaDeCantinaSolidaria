@@ -11,6 +11,7 @@ Quatro suítes e 14 casos: **ST01 cadastro de produtos (CT01–CT06)**, **ST02 v
 5. Copiar `.env.test.example` para `.env.test`; preencher duas contas de testes (comprador e vendedor), oferta de outro vendedor e URL correta. O vendedor deve ter foto e perfil comercial habilitado para o cenário de cadastro.
 6. Executar `npx playwright test --list` para verificar a descoberta dos 14 casos.
 7. Rodar `npx playwright test --project=chromium` e depois `npx playwright show-report`.
+8. Se quiser rodar um unico teste, por exemplo: `npx playwright test -g "CT06" --project=chromium`
 
 ## ST01: cadastro de produtos e isolamento
 CT01–CT05 não criam produto. CT06 **cria produto sintético** e está bloqueado por padrão. Só em banco dedicado, altere `E2E_PERMITIR_CADASTRO=SIM` e execute CT06. Exemplo: `npx playwright test -g "CT06" --project=chromium`. O arquivo `fixtures/produto-teste.png` é uma imagem sintética sem dados pessoais. Apagar o produto criado ao terminar o teste na base isolada.
