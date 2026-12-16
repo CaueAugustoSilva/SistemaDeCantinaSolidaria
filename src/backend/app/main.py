@@ -14,6 +14,7 @@ from app.controllers import (
     interacao_controller,
     favoritos_controller,
     perfil_comprador_controller,
+    historico_pedido_controller
 )
 
 app = FastAPI(
@@ -48,6 +49,7 @@ app.include_router(admin_controller.router)
 app.include_router(regras_controller.router)
 app.include_router(interacao_controller.router)
 app.include_router(favoritos_controller.router)
+app.include_router(historico_pedido_controller.router)
 
 # Novo controller - Perfil do comprador
 app.include_router(perfil_comprador_controller.router)
