@@ -74,74 +74,140 @@ SistemaDeCantinaSolidaria/
 
 ---
 
-# Guia de Execução Local
+# Guia Completo de Execução Local
 
 ## 1. Pré-requisitos
 
 * **Python** 3.11 ou superior;
 * **Node.js** 18 ou superior (com `npm`);
 * **Git**;
+* Visual Studio Code (recomendado);
 * Uma conta com projeto ativo no [Supabase](https://supabase.com/dashboard).
 
 ---
 
-## 2. Clonar o Repositório
+## 2. Baixar o Projeto
+
+Abra o terminal e execute:
 
 ```bash
 git clone [https://github.com/CaueAugustoSilva/SistemaDeCantinaSolidaria.git](https://github.com/CaueAugustoSilva/SistemaDeCantinaSolidaria.git)
 cd SistemaDeCantinaSolidaria
 ```
 
+Se você já clonou o repositório anteriormente, apenas abra a pasta existente no VS Code.
+
 ---
 
-## 3. Configurar o Banco de Dados e Storage no Supabase
+## 3. Criar/Configurar o Projeto no Supabase
 
-1. Acesse o [painel do Supabase](https://supabase.com/dashboard) e abra o projeto da Cantina Solidária.
-2. Vá em **SQL Editor → New query** e execute os scripts da pasta `database/` em ordem numérica (caso ainda não tenham sido executados):
+1. Acesse **https://supabase.com/dashboard** e faça login.
+2. Selecione o projeto usado pela Cantina Solidária (ou crie um novo em **New project**).
+3. Abra **SQL Editor → New query** e execute os scripts da pasta `database/` em ordem numérica (caso ainda não tenham sido aplicados):
    * `database/01_sprint_r1_schema.sql` (usuários, perfis de vendedor, produtos e ofertas por data);
    * `database/02_m3_pedidos.sql` (pedidos, itens de pedido e funções transacionais);
    * `database/03_m4_m6_pedidos.sql` (controle de status, atendimento e histórico);
    * Demais scripts de M5, M7 e M8 presentes em `database/` (pagamentos, vendas e regras/avisos).
-3. No menu **Storage**, crie (ou verifique) o bucket público **`produtos-fotos`** para hospedagem das imagens dos produtos.
-4. Para facilitar testes locais sem limite de envio de e-mail, acesse **Authentication → Providers → Email** e desative a opção **Confirm email**.
+4. No menu **Storage**, crie ou confira o bucket público **`produtos-fotos`** para hospedagem das imagens dos produtos.
+5. Para facilitar testes locais sem limite de envio de e-mail, acesse **Authentication → Providers → Email** e desative a opção **Confirm email**.
 
-> **Atenção:** Se o banco já estiver configurado com as tabelas criadas, não execute novamente scripts de criação sobre dados existentes.
+> **Atenção:** Os scripts SQL não são executados automaticamente ao iniciar o React ou o FastAPI. Se o banco já estiver configurado com as tabelas criadas, **não recrie as tabelas** nem rode scripts novamente sobre dados existentes.
 
 ---
 
-## 4. Configurar Variáveis de Ambiente (`.env`)
+## 4. Onde Encontrar Cada Variável do Arquivo `.env`
 
-### 4.1. Back-end (`src/backend/.env`)
+O arquivo de credenciais do back-end deve ser criado em **`src/backend/.env`**. Cada linha deve seguir o formato `NOME=valor`, **sem colchetes, links Markdown ou aspas desnecessárias**.
 
-Crie o arquivo `src/backend/.env` utilizando as credenciais disponíveis no painel do Supabase em **Project Settings → API Keys**:
+### 4.1. `SUPABASE_URL` — endereço do projeto
+
+1. No dashboard do Supabase, selecione o projeto.
+2. Clique em **Connect** (na barra superior) ou acesse **Project Settings → Data API / API**.
+3. Localize **Project URL** (ou **API URL**).
+4. Copie o endereço no formato `https://seu-id.supabase.co` e cole após `SUPABASE_URL=`.
 
 ```dotenv
 SUPABASE_URL=[https://seu-id.supabase.co](https://seu-id.supabase.co)
-SUPABASE_SERVICE_ROLE_KEY=COLE_AQUI_SUA_CHAVE_SERVICE_ROLE
-SUPABASE_ANON_KEY=COLE_AQUI_SUA_CHAVE_ANON
-SUPABASE_KEY=COLE_AQUI_SUA_CHAVE_SERVICE_ROLE
 ```
 
-* **`SUPABASE_URL`:** URL do projeto exibida em **Project Settings → Data API / API**.
-* **`SUPABASE_SERVICE_ROLE_KEY`:** chave administrativa utilizada pelo back-end para operações privilegiadas e provisionamento de usuários.
-* **`SUPABASE_ANON_KEY`:** chave pública utilizada pelos clientes isolados de autenticação de sessão (`sign_in_with_password` / `get_user`).
-* **`SUPABASE_KEY`:** mantida para compatibilidade com módulos iniciais do projeto.
+---
 
-> **Segurança:** Nunca envie arquivos `.env` para o GitHub e **nunca** exponha a `service_role` no front-end ou em variáveis `VITE_*`.
+### 4.2. `SUPABASE_SERVICE_ROLE_KEY` — chave administrativa do back-end
 
-### 4.2. Front-end (`src/frontend/.env` — Opcional)
+Utilizada pelo `database.py` para criar o cliente administrativo separado das sessões dos usuários (provisionamento de contas e operações privilegiadas):
 
-Por padrão, o front-end aponta para `http://127.0.0.1:8000`. Caso precise apontar para outro endereço de API, crie `src/frontend/.env`:
+1. No projeto Supabase, abra **Project Settings → API Keys**.
+2. Acesse a aba **Legacy API Keys** (ou **Legacy anon, service_role API keys**).
+3. Localize a linha **`service_role`**, clique para revelar/copiar a chave (iniciada por `eyJ...`) e cole em `SUPABASE_SERVICE_ROLE_KEY=`.
+
+```dotenv
+SUPABASE_SERVICE_ROLE_KEY=COLE_AQUI_A_CHAVE_LEGADA_SERVICE_ROLE
+```
+
+> **Nota sobre chaves do Supabase:** O painel também exibe chaves no formato novo (`sb_publishable_...` e `sb_secret_...`) em **Publishable and secret API keys**. A variável `SUPABASE_SERVICE_ROLE_KEY` refere-se especificamente à chave legada `service_role`. **Nunca exponha a `service_role` no front-end (`VITE_*`), em capturas de tela ou em repositórios públicos.**
+
+---
+
+### 4.3. `SUPABASE_ANON_KEY` — chave pública para autenticação isolada
+
+Utilizada pelos clientes temporários de autenticação de sessão (`sign_in_with_password` e `get_user`) com privilégio mínimo:
+
+1. Abra **Project Settings → API Keys → Legacy API Keys**.
+2. Copie a chave **`anon`** (e **não** a `service_role`).
+3. Cole em `SUPABASE_ANON_KEY=`.
+
+```dotenv
+SUPABASE_ANON_KEY=COLE_AQUI_A_CHAVE_LEGADA_ANON
+```
+
+---
+
+### 4.4. `SUPABASE_KEY` — chave de compatibilidade
+
+Mantida no `.env` para compatibilidade com módulos iniciais do back-end que leem `os.getenv("SUPABASE_KEY")`. Preencha com a mesma chave **`service_role`** utilizada no back-end:
+
+```dotenv
+SUPABASE_KEY=COLE_AQUI_A_CHAVE_LEGADA_SERVICE_ROLE
+```
+
+---
+
+### 4.5. `SUPABASE_JWT_SECRET` — segredo legado de assinatura JWT (opcional)
+
+1. Caso algum módulo legado exija verificação local de assinatura, acesse **Project Settings → JWT Keys / JWT Signing Keys** e copie o **Legacy JWT Secret**.
+2. Como o back-end valida sessões diretamente junto ao Supabase via `get_user(token)`, essa variável **não é obrigatória** e pode permanecer comentada.
+
+---
+
+### 4.6. Exemplo completo de `src/backend/.env`
+
+```dotenv
+SUPABASE_URL=[https://seu-id.supabase.co](https://seu-id.supabase.co)
+SUPABASE_SERVICE_ROLE_KEY=COLE_AQUI_A_CHAVE_LEGADA_SERVICE_ROLE
+SUPABASE_ANON_KEY=COLE_AQUI_A_CHAVE_LEGADA_ANON
+SUPABASE_KEY=COLE_AQUI_A_CHAVE_LEGADA_SERVICE_ROLE
+# SUPABASE_JWT_SECRET=OPCIONAL_SOMENTE_SE_NECESSARIO
+```
+
+> O arquivo `.env` já está protegido pelo `.gitignore`. Sempre confira com `git status` antes de realizar commits.
+
+---
+
+### 4.7. Configuração opcional do front-end (`src/frontend/.env`)
+
+Por padrão, o front-end aponta para `http://127.0.0.1:8000` (definido como fallback em `src/frontend/src/services/api.js`). Caso utilize outra porta ou URL para a API, crie `src/frontend/.env`:
 
 ```dotenv
 VITE_API_BASE_URL=[http://127.0.0.1:8000](http://127.0.0.1:8000)
 ```
 
+> **Nunca** adicione `VITE_SUPABASE_SERVICE_ROLE_KEY` ou qualquer chave administrativa no front-end.
+
 ---
 
 ## 5. Instalar e Iniciar o Back-end (FastAPI)
 
-Abra um terminal na raiz do repositório e execute conforme seu sistema operacional:
+Abra um terminal na raiz do projeto e execute conforme seu sistema operacional:
 
 ### Windows — Prompt de Comando (CMD)
 
@@ -165,6 +231,8 @@ pip install python-multipart
 uvicorn app.main:app --reload
 ```
 
+*(Caso a execução de scripts esteja bloqueada no PowerShell, utilize o Prompt de Comando/CMD ou rode diretamente `.\venv\Scripts\python.exe -m uvicorn app.main:app --reload`).*
+
 ### Linux ou macOS
 
 ```bash
@@ -176,15 +244,17 @@ pip install python-multipart
 uvicorn app.main:app --reload
 ```
 
-Após iniciar, verifique no navegador:
+Depois de iniciar, confira:
 * **API Base:** `http://127.0.0.1:8000`
 * **Documentação Interativa (Swagger UI):** `http://127.0.0.1:8000/docs`
+
+Mantenha este terminal aberto enquanto utilizar o sistema (`Ctrl + C` encerra o servidor).
 
 ---
 
 ## 6. Instalar e Iniciar o Front-end (React + Vite)
 
-Abra um **segundo terminal** (mantendo o back-end ativo) a partir da raiz do repositório:
+Abra um **segundo terminal** (mantendo o back-end ativo) a partir da raiz do projeto:
 
 ```bash
 cd src/frontend
@@ -198,45 +268,52 @@ Acesse **`http://localhost:5173`** no navegador.
 
 ## 7. Testando Múltiplos Perfis Simultaneamente
 
-A aplicação armazena a sessão da aba em `sessionStorage`, permitindo testar dois perfis ao mesmo tempo no mesmo navegador:
+A aplicação armazena o token de sessão da aba em `sessionStorage`, permitindo testar dois perfis diferentes ao mesmo tempo no mesmo navegador:
 
-1. Abra uma **aba nova** (`http://localhost:5173`) e faça login como **Vendedor**.
-2. Abra uma **segunda aba nova** (ou janela anônima) e faça login como **Comprador**.
-3. Realize um pedido na aba do Comprador e acompanhe o aceite, preparo, entrega, pagamento e consolidação da venda na aba do Vendedor.
+1. Abra uma **aba nova** (`http://localhost:5173`) e entre com uma conta de **Vendedor**.
+2. Abra uma **segunda aba nova** (ou janela anônima) e entre com uma conta de **Comprador**.
+3. Faça um pedido na aba do Comprador e acompanhe o aceite, preparo, entrega, pagamento e consolidação da venda na aba do Vendedor.
 
 ---
 
 ## 8. Diagnóstico de Erros Frequentes
 
-| Sintoma | Causa Provável e Solução |
+| Sintoma | O que verificar |
 | :--- | :--- |
-| `Failed to fetch` | Verifique se o FastAPI está rodando na porta `8000` e se `VITE_API_BASE_URL` está correto. |
-| `401 Unauthorized` | Token ausente ou sessão expirada; faça login novamente. |
-| `403 Forbidden` | Usuário tentando acessar rota não permitida ao seu `papel` (`comprador`, `vendedor`, `ambos`, `admin`) ou conta suspensa (`ativo = false`). |
-| `ModuleNotFoundError` | Ambiente virtual (`venv`) não ativado ou dependências não instaladas em `src/backend`. |
-| `permission denied` no Supabase | Verifique se `SUPABASE_SERVICE_ROLE_KEY` está preenchida corretamente no `src/backend/.env` e se as funções/tabelas SQL foram criadas. |
+| `Failed to fetch` | Verifique se a API FastAPI está rodando na porta `8000` e se `VITE_API_BASE_URL` está correto. |
+| `401 Unauthorized` | Token ausente, inválido ou expirado; faça login novamente. |
+| `403 Forbidden` | Papel do usuário (`comprador`, `vendedor`, `ambos`, `admin`) sem permissão para a rota ou conta suspensa (`ativo = false`). |
+| `500 Internal Server Error` | Verifique o traceback no terminal do FastAPI e se todas as migrações SQL de `database/` foram aplicadas. |
+| `permission denied` no Supabase | Confirme se `SUPABASE_SERVICE_ROLE_KEY` está preenchida corretamente em `src/backend/.env` e se as tabelas/funções SQL existem. |
+| `ModuleNotFoundError` | Ative o ambiente virtual (`venv`) e instale as dependências em `src/backend`. |
 
 ---
 
 ## 9. Resumo Rápido para Uso Diário
 
-Depois de configurar o ambiente pela primeira vez:
+Depois que as dependências e os arquivos `.env` já estiverem configurados:
 
-1. **Terminal 1 (Back-end):**
-   ```cmd
-   cd src\backend
-   venv\Scripts\activate
-   uvicorn app.main:app --reload
-   ```
-2. **Terminal 2 (Front-end):**
-   ```cmd
-   cd src\frontend
-   npm run dev
-   ```
-3. Acesse **`http://localhost:5173`**.
+**Terminal 1 — Back-end (Windows CMD):**
 
-## Referências oficiais de configuração
+```cmd
+cd src\backend
+venv\Scripts\activate
+uvicorn app.main:app --reload
+```
 
-- [Supabase — API keys](https://supabase.com/docs/guides/getting-started/api-keys)
-- [Supabase — Migrating to publishable and secret API keys](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys)
-- [Supabase — JWT Signing Keys](https://supabase.com/docs/guides/auth/signing-keys)
+**Terminal 2 — Front-end:**
+
+```cmd
+cd src\frontend
+npm run dev
+```
+
+Acesse **`http://localhost:5173`** no navegador.
+
+---
+
+## Referências Oficiais de Configuração
+
+* [Supabase — API keys](https://supabase.com/docs/guides/getting-started/api-keys)
+* [Supabase — Migrating to publishable and secret API keys](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys)
+* [Supabase — JWT Signing Keys](https://supabase.com/docs/guides/auth/signing-keys)
