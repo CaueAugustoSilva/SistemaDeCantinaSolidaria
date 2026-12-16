@@ -19,6 +19,7 @@
 | Versão | Data | Atividade/Entrega | Responsável(is) | Principais alterações |
 | :--- | :--- | :--- | :--- | :--- |
 | **1.0** | 12/11/2026 | Entrega AV1 – Documentação técnica inicial | Cauê Augusto, Gabriel Pires e Marcelo Oliveira | Elaboração inicial: contexto, escopo do MVP, requisitos (RF, RNF e RN), modelos C4 (níveis 1 e 2), diagrama de classes, modelo lógico, estilo arquitetural e decisões tecnológicas. |
+| **1.1** | 22/11/2026 | Revisão dos requisitos e consolidação M1/M2 | Cauê Augusto, Gabriel Pires e Marcelo Oliveira | Alinhamento com Especificação de Requisitos v1.1 (RF14 e RN12), atualização do diagrama de contêineres C4 (nível 2), detalhamento das restrições do modelo lógico e concretização das tecnologias do MVP. |
 
 ---
 
@@ -174,7 +175,7 @@ C4Context
 
 ### 2.2 Modelo de arquitetura — contêineres (C4, nível 2)
 
-O diagrama de contêineres detalha a divisão técnica da solução em front-end (SPA em React), back-end (API REST em Python) e camada de dados e autenticação (Supabase), indicando como as requisições trafegam entre cliente, servidor e banco de dados. O front-end acessa o Supabase diretamente apenas para autenticar o usuário e enviar fotos; as operações de negócio passam pela API.
+O diagrama de contêineres detalha a divisão técnica da solução em front-end (SPA em React), back-end (API REST em Python/FastAPI) e infraestrutura gerenciada (Supabase). Por segurança e centralização das regras de negócio, o front-end comunica-se exclusivamente com a API REST via JSON/HTTPS, cabendo ao back-end intermediar a validação de sessões (JWT), o armazenamento de imagens no bucket `produtos-fotos` e a persistência no PostgreSQL.
 
 ```mermaid
 C4Container
@@ -183,20 +184,19 @@ C4Container
     Person(usuario, "Usuário (Comprador / Vendedor / Administrador Geral)", "Acessa o sistema pelo navegador do smartphone ou do desktop.")
 
     Container_Boundary(c1, "Sistema Cantina Solidária IFRJ") {
-        Container(webApp, "Aplicação Web SPA (View)", "React, JS/TS, CSS responsivo", "Interface mobile-first que exibe a vitrine, o pedido em montagem e os painéis do vendedor e do administrador.")
-        Container(apiBackend, "API Back-end (Controller / Model)", "Python (FastAPI / Flask)", "API REST que aplica as regras de negócio e valida pedidos, pagamentos, vendas e indicadores.")
+        Container(webApp, "Aplicação Web SPA (View)", "React, Vite, Tailwind CSS v4, React Router", "Interface mobile-first que exibe a vitrine, o pedido em montagem e os painéis do vendedor e do administrador.")
+        Container(apiBackend, "API Back-end (Controller / Service / Model)", "Python, FastAPI, Pydantic", "API REST que aplica as regras de negócio, intermedia autenticação/uploads e valida pedidos, pagamentos e vendas.")
     }
 
     Container_Boundary(c2, "Infraestrutura Supabase (BaaS)") {
         ContainerDb(database, "Banco de Dados Relacional", "PostgreSQL (Supabase)", "Armazena usuários, perfis, produtos, ofertas, pedidos, pagamentos, vendas e regras.")
-        Container(authStorage, "Auth e Storage", "Supabase Auth e Buckets", "Autentica usuários, emite tokens JWT e armazena as fotos dos produtos.")
+        Container(authStorage, "Auth e Storage", "Supabase Auth e Bucket 'produtos-fotos'", "Gerencia credenciais, valida tokens JWT e hospeda as imagens públicas dos produtos.")
     }
 
     Rel(usuario, webApp, "Interage com a interface", "HTTPS")
-    Rel(webApp, apiBackend, "Consome endpoints REST", "JSON / HTTPS")
-    Rel(webApp, authStorage, "Autentica o usuário e envia fotos", "HTTPS / SDK")
-    Rel(apiBackend, database, "Executa consultas e transações", "SQL / SSL")
-    Rel(apiBackend, authStorage, "Valida tokens JWT", "HTTPS")
+    Rel(webApp, apiBackend, "Consome endpoints REST", "JSON / HTTPS (JWT)")
+    Rel(apiBackend, database, "Executa consultas e persistência", "HTTPS / PostgREST")
+    Rel(apiBackend, authStorage, "Cria contas, valida JWT e envia fotos", "HTTPS / SDK")
 ```
 
 *Figura 2 – Diagrama de contêineres do Sistema Cantina Solidária IFRJ (C4, nível 2).*
@@ -417,6 +417,11 @@ erDiagram
         string publico_alvo
     }
 ```
+#### Restrições de domínio, unicidade e desempenho implementadas (Sprints 1 e 2)
+
+* **Domínios controlados em `USUARIOS`:** `vinculo` aceita exclusivamente `'estudante'`, `'docente'`, `'tecnico_administrativo'` ou `'terceirizado'`; `papel` aceita `'comprador'`, `'vendedor'`, `'ambos'` ou `'admin'` (com bloqueio de autocadastro para `'admin'` na camada de API).
+* **Unicidade de oferta por turno (`OFERTAS_DATA`):** restrição composta `UNIQUE (produto_id, data_disponivel, turno)` evitando duplicidade de agendamento no mesmo dia e turno.
+* **Indexação para desempenho (`RNF03`):** criação dos índices `idx_produtos_vendedor_ativo`, `idx_ofertas_data_disponivel` e `idx_ofertas_produto_id` para consultas em lote da vitrine sem gargalos *N+1*.
 
 *Figura 4 – Modelo lógico relacional (PK: chave primária; FK: chave estrangeira; UK: valor único).*
 
@@ -451,6 +456,7 @@ A solução será estruturada segundo o padrão arquitetural MVC, desacoplado so
 * **View (camada de apresentação, front-end):** responsável exclusivamente pela renderização da interface responsiva, pela interação com o usuário (vitrine, carrinho, formulários de cadastro e painéis) e pela exibição dos estados retornados pela API.
 * **Controller (camada de controle, back-end):** recebe as requisições HTTP provenientes da View, valida permissões e parâmetros de entrada, aciona as regras de negócio (como a separação de pedidos por vendedor e o cálculo de totais) e devolve respostas estruturadas em JSON.
 * **Model (camada de domínio e persistência, back-end e banco):** encapsula as entidades de negócio (Usuário, Produto, Pedido, Pagamento e Venda), suas validações de estado e a comunicação com o banco de dados relacional.
+* **Service Layer (camada de serviços transversais, back-end):** encapsula regras reutilizáveis de autenticação, controle de acesso por papel (`exigir_vendedor`, `exigir_admin`), verificação de contas suspensas (`RN12`) e fluxos complexos de domínio, mantendo os controllers enxutos.
 
 #### Diferenciação entre estilo arquitetural e tecnologias
 
@@ -470,8 +476,8 @@ O quadro a seguir relaciona as tecnologias selecionadas para o desenvolvimento d
 
 | Camada / área | Tecnologia escolhida | Finalidade no projeto | Justificativa técnica |
 | :--- | :--- | :--- | :--- |
-| **Front-end (View)** | **React** (HTML5, CSS3, JS/TS) | Construção da interface web responsiva (*SPA*) para smartphones e desktops. | Permite componentização reutilizável (cards de produtos, filtros, status), boa performance em dispositivos móveis e ecossistema maduro. |
-| **Back-end (Controller / Model)** | **Python** (FastAPI / Flask) | Desenvolvimento da API REST, das regras de negócio, das validações e dos indicadores. | Sintaxe limpa, alta produtividade e bom suporte à manipulação de dados e relatórios (útil para os indicadores e para as futuras planilhas da fase P2). |
-| **Banco de dados (persistência)** | **Supabase (PostgreSQL)** | Armazenamento relacional persistente de usuários, produtos, pedidos, pagamentos e vendas. | Oferece PostgreSQL gerenciado gratuitamente, com integridade transacional (ACID), essencial para pedidos e vendas. |
-| **Autenticação e armazenamento de arquivos** | **Supabase Auth e Storage** | Gerenciamento de login e sessões (JWT) e hospedagem das fotos dos produtos. | Elimina a complexidade de implementar do zero servidores de arquivos e criptografia de senhas, acelerando a entrega do MVP. |
-| **Versionamento e gestão** | **Git, GitHub, Wiki e Projects** | Controle de versão do código, documentação incremental e quadro Kanban. | Centraliza em um único ambiente os artefatos exigidos na disciplina (código, diagramas, documentação e rastreabilidade). |
+| **Front-end (View)** | **React + Vite + Tailwind CSS v4 + React Router** | Construção da interface web responsiva (*SPA*) mobile-first na paleta oficial do IFRJ. | Componentização reutilizável, roteamento declarativo por perfil e estilização padronizada com tokens institucionais e acessibilidade WCAG 2.1 AA. |
+| **Back-end (Controller / Service / Model)** | **Python + FastAPI + Uvicorn + Pydantic** | Desenvolvimento da API REST, validação de esquemas e regras de negócio. | Alta performance assíncrona, validação automática de tipos/domínios com Pydantic e documentação interativa nativa via OpenAPI/Swagger. |
+| **Banco de dados (persistência)** | **Supabase (PostgreSQL)** | Armazenamento relacional persistente de usuários, perfis, produtos, ofertas, pedidos, pagamentos e vendas. | PostgreSQL gerenciado com integridade referencial, restrições de domínio e consultas otimizadas em lote. |
+| **Autenticação e arquivos** | **Supabase Auth e Storage (`produtos-fotos`)** | Gerenciamento de sessões JWT e hospedagem pública das fotos dos produtos. | Provisionamento administrativo seguro de contas institucionais e armazenamento centralizado de imagens com limite de 5 MB via API. |
+| **Versionamento e gestão** | **Git, GitHub, Wiki e GitHub Projects** | Controle de versão, documentação técnica viva e quadros Kanban por sprint. | Centraliza rastreabilidade entre requisitos, issues, pull requests e entregáveis da disciplina. |
