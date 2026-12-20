@@ -1,3 +1,4 @@
+import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,25 +15,37 @@ from app.controllers import (
     interacao_controller,
     favoritos_controller,
     perfil_comprador_controller,
-    historico_pedido_controller
+    historico_pedido_controller,
 )
 
 app = FastAPI(
     title="API Cantina Solidária IFRJ",
     description="API REST para gestão de vitrine, encomendas e vendas da Cantina Solidária.",
-    version="0.1.0"
+    version="0.1.0",
 )
 
 # =====================================================
 # CONFIGURAÇÃO DO CORS
 # =====================================================
 
+origens_env = os.getenv(
+    "CORS_ORIGINS",
+    "http://localhost:5173,http://127.0.0.1:5173",
+)
+origens_permitidas = [
+    origem.strip().rstrip("/")
+    for origem in origens_env.split(",")
+    if origem.strip()
+]
+origem_regex = os.getenv("CORS_ORIGIN_REGEX") or None
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Em produção, restringir para a origem do frontend.
+    allow_origins=origens_permitidas,
+    allow_origin_regex=origem_regex,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Webhook-Signature"],
 )
 
 # =====================================================
@@ -58,9 +71,10 @@ app.include_router(perfil_comprador_controller.router)
 # VERIFICAÇÃO DA API
 # =====================================================
 
+
 @app.get("/")
 def health_check():
     return {
         "status": "online",
-        "projeto": "Cantina Solidária IFRJ"
+        "projeto": "Cantina Solidária IFRJ",
     }
